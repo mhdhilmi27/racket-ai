@@ -1,0 +1,17 @@
+# Python environment
+.venv/
+venv/
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
