@@ -14,12 +14,13 @@ const unsigned int SAMPLING_RATE = 100; // Hz
 const unsigned long SAMPLING_INTERVAL =
     1000000UL / SAMPLING_RATE; // microseconds
 
-const int NUM_CLASSES = 3;
+const int NUM_CLASSES = 4;
 
 const char* classes[] = {
     "forehand",
     "backhand",
-    "overhead"
+    "overhead",
+    "idle"
 };
 
 // ========================================
@@ -376,6 +377,12 @@ void updateLED() {
                 // Blue: overhead
                 digitalWrite(LEDB, LOW);
                 break;
+            case 3:
+            // White: idle
+            digitalWrite(LEDR, LOW);
+            digitalWrite(LEDG, LOW);
+            digitalWrite(LEDB, LOW);
+            break;
         }
     }
 }
@@ -399,7 +406,7 @@ void printStatus() {
     } else if (preparing) {
         Serial.println("PREPARING");
     } else {
-        Serial.println("IDLE");
+        Serial.println("STANDBY");
     }
 
     Serial.println("------------------------");

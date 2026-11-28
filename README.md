@@ -4,13 +4,14 @@
 
 RacketAI is a Machine Learning for IoT project focused on badminton stroke recognition using IMU data from an Arduino Nano 33 BLE Sense with the TinyML Shield. The system collects three-axis accelerometer and three-axis gyroscope measurements for machine learning. The project explores TinyML, federated learning, and, if feasible, continual learning.
 
-The initial dataset consists of three stroke classes:
+The initial dataset consists of three stroke classes and one stand for idle(no stroke performing):
 
-| Class ID | Stroke |
-| --- | --- |
-| 0 | Forehand |
-| 1 | Backhand |
-| 2 | Overhead |
+| Class ID | Stroke   |
+|----------|----------|
+| 0        | Forehand |
+| 1        | Backhand |
+| 2        | Overhead |
+| 3        | Idle     |
 
 ## How to Collect Data
 
@@ -42,7 +43,7 @@ python -m pip install -r requirements.txt
 
 ### 3. Upload the Arduino firmware
 
-Open `data_collection/imu_reader/imu_reader.ino` in Arduino IDE. Select the correct board and serial port, compile the sketch, and upload it to the Arduino.
+Open `data_collection/data_collector/data_collector.ino` in Arduino IDE. Select the correct board and serial port, compile the sketch, and upload it to the Arduino.
 
 The firmware uses the `Harvard_TinyMLx` and `Arduino_LSM9DS1` libraries. Install them through Arduino Library Manager if needed. The latter is for the original Nano 33 BLE Sense; Rev2 requires the appropriate IMU library and firmware adjustment.
 
@@ -60,13 +61,14 @@ Also check that `PORT` matches your Arduino's serial port (for example, `/dev/cu
 
 ### 5. Understand the LED indicators
 
-| LED color | Meaning |
-| --- | --- |
-| 🔴 Red | Forehand selected |
-| 🟢 Green | Backhand selected |
-| 🔵 Blue | Overhead selected |
+| LED color | Meaning                        |
+|-----------|--------------------------------|
+| 🔴 Red    | Forehand selected              |
+| 🟢 Green  | Backhand selected              |
+| 🔵 Blue   | Overhead selected              |
+| ⚪ White  | Idle selected                  |
 | 🟣 Purple | Preparation period (2 seconds) |
-| 🟡 Yellow | Recording in progress |
+| 🟡 Yellow | Recording in progress          |
 
 ### 6. Run the data collector
 
@@ -88,7 +90,7 @@ The Arduino reads the IMU and transmits measurements over USB serial. Python rec
 
 ### 7. Select the stroke class
 
-Double-click the TinyML Shield button to cycle through Forehand, Backhand, and Overhead. Check the RGB LED and the Python terminal to confirm the selected class.
+Double-click the TinyML Shield button to cycle through Forehand, Backhand, Overhead, and Idle. Check the RGB LED and the Python terminal to confirm the selected class.
 
 ### 8. Start a recording
 

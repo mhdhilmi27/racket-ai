@@ -4,12 +4,23 @@ import csv
 
 from pathlib import Path
 from datetime import datetime
-
+import serial
+import serial.tools.list_ports
 # ========================================
 # CONFIGURATION
 # ========================================
+def find_arduino_port():
 
-PORT = "/dev/cu.usbmodem1101"
+    ports = serial.tools.list_ports.comports()
+
+    for port in ports:
+
+        if port.vid == 0x2341:
+            return port.device
+
+    raise RuntimeError("Arduino not found. Please connect your board.")
+
+PORT = find_arduino_port()
 BAUD_RATE = 115200
 
 PLAYER_ID = "player01"
@@ -19,7 +30,8 @@ DEBUG = True
 CLASSES = [
     "forehand",
     "backhand",
-    "overhead"
+    "overhead",
+    "idle"
 ]
 
 HEADER = "timestamp_ms,ax,ay,az,gx,gy,gz,label"
