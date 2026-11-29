@@ -23,7 +23,7 @@ def find_arduino_port():
 PORT = find_arduino_port()
 BAUD_RATE = 115200
 
-PLAYER_ID = "player01"
+PLAYER_ID = "hilmi"
 
 DEBUG = True
 
