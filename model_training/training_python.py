@@ -1,66 +1,71 @@
 from pathlib import Path
-
-from data_collection.process_data import IMUDataLoader
-from sklearn.model_selection import train_test_split
-import numpy as np
 from datetime import datetime
-from model_training.cnn_model import (
-    generate_param_grid,
-    build_cnn,
-    grid_search,
-    evaluate_top_models
-)
+
+import numpy as np
+
+from sklearn.model_selection import train_test_split
 import matplotlib.pyplot as plt
+from data_collection.process_data import IMUDataLoader
 from sklearn.metrics import (
-    accuracy_score,
-    f1_score,
     classification_report,
     confusion_matrix,
     ConfusionMatrixDisplay
 )
-from sklearn.metrics import accuracy_score, f1_score
+from model_training.cnn_model import (
+    generate_param_grid,
+    build_cnn,
+    grid_search,
+    evaluate_top_models,
+    plot_test_confusion_matrix
+)
 
 # ========================================
 # CONFIGURATION
 # ========================================
-load_npz_flag = True
+
+load_npz_flag = False
 grid_search_flag = False
+cross_player_test_flag = False
+
 EPOCHS = 100
 BATCH_SIZE = 8
 RANDOM_STATE = 42
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT_DIR / "data" / "raw"
 SAVE_DIR = ROOT_DIR / "data" / "processed"
-SAVE_DIR.mkdir(parents=True, exist_ok=True)
-config = {
 
-    "filters": [8, 8],
+SAVE_DIR.mkdir(parents=True, exist_ok=True)
+# alen hilmi player_YunzheChen
+selected_players = [
+    "alen",
+    "player_YunzheChen",
+    "hilmi"
+]
+
+config = {
+    "filters": [10, 16],
     "kernel_sizes": [15, 6],
     "strides": [2, 2],
 
-    "dense_units": 8,
+    "dense_units": 16,
 
     "pool_size": 2,
-    "pooling_type": "max",
+    "pooling_type": "none",
     "global_pooling": "average",
 
     "l2_reg": 0.0001,
-    "dropout_rate": 0.1,
-    "spatial_dropout_rate": 0.1,
+    "dropout_rate": 0,
+    "spatial_dropout_rate": 0,
 
     "learning_rate": 0.001
 }
 
-
+# ========================================
+# LOAD DATA
+# ========================================
 
 if not load_npz_flag:
-
-
-
-
-    # ========================================
-    # LOAD DATA
-    # ========================================
 
     loader = IMUDataLoader(
         data_dir=DATA_DIR,
@@ -74,39 +79,77 @@ if not load_npz_flag:
     )
 
     # ========================================
-    # COMBINE DATA FROM ALL PLAYERS
+    # SELECT TRAINING AND TEST PLAYERS
     # ========================================
-    print(list(window_data.keys()))
 
-    selected_players = [
-        "hilmi",
-        "player_YunzheChen"
+    all_players = list(window_data.keys())
+
+    missing_players = [
+        p for p in selected_players
+        if p not in all_players
     ]
 
+    if missing_players:
+        raise ValueError(
+            f"Selected players not found: {missing_players}"
+        )
+
+    test_players = [
+        p for p in all_players
+        if p not in selected_players
+    ]
+
+    print("All players:", all_players)
+
     # ========================================
-    # COMBINE DATA FROM SELECTED PLAYERS
+    # COMBINE SELECTED PLAYERS
     # ========================================
 
     X = np.concatenate(
-        [window_data[player_id] for player_id in selected_players],
+        [window_data[p] for p in selected_players],
         axis=0
     )
 
     y = np.concatenate(
-        [window_labels[player_id] for player_id in selected_players],
+        [window_labels[p] for p in selected_players],
         axis=0
     )
 
-    print("Selected players:", selected_players)
-    print("X shape:", X.shape)
-    print("y shape:", y.shape)
+    # ========================================
+    # COMBINE UNSEEN PLAYERS
+    # ========================================
+
+    if test_players:
+
+        X_unseen = np.concatenate(
+            [window_data[p] for p in test_players],
+            axis=0
+        )
+
+        y_unseen = np.concatenate(
+            [window_labels[p] for p in test_players],
+            axis=0
+        )
+
+    else:
+
+        X_unseen = np.empty(
+            (0, 200, 6),
+            dtype=np.float32
+        )
+
+        y_unseen = np.empty(
+            (0,),
+            dtype=np.int32
+        )
+
     # ========================================
     # SAVE PROCESSED DATA
     # ========================================
 
-
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime(
+        "%Y%m%d_%H%M%S"
+    )
 
     SAVE_PATH = SAVE_DIR / f"imu_dataset_{timestamp}.npz"
 
@@ -114,63 +157,112 @@ if not load_npz_flag:
         SAVE_PATH,
         X=X,
         y=y,
+        X_unseen=X_unseen,
+        y_unseen=y_unseen,
         selected_players=np.array(selected_players),
+        test_players=np.array(test_players),
         timestamp=timestamp
     )
 
     print(f"Dataset saved to: {SAVE_PATH}")
+
 else:
 
-    # Find all saved datasets
+    # ========================================
+    # LOAD LATEST PROCESSED DATA
+    # ========================================
+
     npz_files = sorted(
         SAVE_DIR.glob("imu_dataset_*.npz")
     )
 
     if not npz_files:
-        raise FileNotFoundError("No saved datasets found")
+        raise FileNotFoundError(
+            "No processed dataset found"
+        )
 
-    # Select the latest dataset
     SAVE_PATH = npz_files[-1]
 
     with np.load(SAVE_PATH) as dataset:
 
         X = dataset["X"]
         y = dataset["y"]
-        selected_players = dataset["selected_players"].tolist()
+
+        X_unseen = dataset["X_unseen"]
+        y_unseen = dataset["y_unseen"]
+
+        selected_players = (
+            dataset["selected_players"].tolist()
+        )
+
+        test_players = (
+            dataset["test_players"].tolist()
+        )
+
         timestamp = dataset["timestamp"].item()
 
     print(f"Dataset loaded from: {SAVE_PATH}")
-    print("Timestamp:", timestamp)
-    print("Selected players:", selected_players)
-    print("X shape:", X.shape)
-    print("y shape:", y.shape)
 
+# ========================================
+# DATASET SUMMARY
+# ========================================
 
+print("Selected players:", selected_players)
+print("Unseen players:", test_players)
 
+print("X shape:", X.shape)
+print("y shape:", y.shape)
+
+print("X_unseen shape:", X_unseen.shape)
+print("y_unseen shape:", y_unseen.shape)
 
 # ========================================
 # TRAIN / VALIDATION / TEST SPLIT
 # ========================================
 
-RANDOM_STATE = 42
+if cross_player_test_flag:
 
-# 60% training, 40% temporary
-X_train, X_temp, y_train, y_temp = train_test_split(
-    X,
-    y,
-    test_size=0.4,
-    random_state=RANDOM_STATE,
-    stratify=y
-)
+    print("Test mode: Cross-player testing")
 
-# Split temporary data into validation and test
-X_val, X_test, y_val, y_test = train_test_split(
-    X_temp,
-    y_temp,
-    test_size=0.5,
-    random_state=RANDOM_STATE,
-    stratify=y_temp
-)
+    if len(X_unseen) == 0:
+        raise ValueError(
+            "No unseen-player samples available"
+        )
+
+    # 80% training, 20% validation
+    X_train, X_val, y_train, y_val = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=RANDOM_STATE,
+        stratify=y
+    )
+
+    # All remaining players become test data
+    X_test = X_unseen
+    y_test = y_unseen
+
+else:
+
+    print("Test mode: Random splitting")
+
+    # 60% training, 40% temporary
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X,
+        y,
+        test_size=0.4,
+        random_state=RANDOM_STATE,
+        stratify=y
+    )
+
+    # 20% validation, 20% testing
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp,
+        y_temp,
+        test_size=0.5,
+        random_state=RANDOM_STATE,
+        stratify=y_temp
+    )
 
 print("Training shape:", X_train.shape)
 print("Validation shape:", X_val.shape)
@@ -193,10 +285,6 @@ X_train = ((X_train - mean) * inv_std).astype(np.float32)
 X_val = ((X_val - mean) * inv_std).astype(np.float32)
 X_test = ((X_test - mean) * inv_std).astype(np.float32)
 
-print("Training shape:", X_train.shape)
-print("Validation shape:", X_val.shape)
-print("Test shape:", X_test.shape)
-
 print("Mean:", mean)
 print("Std:", std)
 
@@ -207,12 +295,6 @@ print("Std:", std)
 print("Normalized mean:", X_train.mean(axis=(0, 1)))
 print("Normalized std:", X_train.std(axis=(0, 1)))
 
-
-
-# ========================================
-# MODEL TRAINING
-# ========================================
-
 # ========================================
 # SELECT TRAINING MODE
 # ========================================
@@ -221,10 +303,12 @@ if grid_search_flag:
 
     configs = generate_param_grid()
     print("Mode: Grid search")
+
 else:
 
     configs = [config]
     print("Mode: Single model training")
+
 print(f"Number of configurations: {len(configs)}")
 
 # ========================================
@@ -243,7 +327,7 @@ results_df, top_models = grid_search(
 )
 
 # ========================================
-# DISPLAY RESULTS
+# DISPLAY VALIDATION RESULTS
 # ========================================
 
 columns = [
@@ -265,6 +349,7 @@ print(
     .head(10)
     .to_string(index=False)
 )
+
 # ========================================
 # TEST SET EVALUATION
 # ========================================
@@ -294,3 +379,12 @@ print(
     .round(4)
     .to_string(index=False)
 )
+for candidate in top_models:
+
+    plot_test_confusion_matrix(
+        candidate,
+        X_test,
+        y_test
+    )
+
+plt.show()

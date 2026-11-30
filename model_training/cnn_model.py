@@ -7,6 +7,13 @@ import json
 import pandas as pd
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
+import matplotlib.pyplot as plt
+
+from sklearn.metrics import (
+    classification_report,
+    confusion_matrix,
+    ConfusionMatrixDisplay
+)
 # ========================================
 # GENERATE PARAMETER GRID
 # ========================================
@@ -631,3 +638,100 @@ def evaluate_top_models(
     test_results_df = pd.DataFrame(test_results)
 
     return test_results_df
+
+# ========================================
+# PLOT TEST CONFUSION MATRIX
+# ========================================
+
+def plot_test_confusion_matrix(
+    candidate,
+    X_test,
+    y_test,
+    normalize="true"
+):
+
+    class_names = [
+        "forehand",
+        "backhand",
+        "overhead",
+        "idle"
+    ]
+
+    rank = candidate["rank"]
+
+    # ========================================
+    # RECONSTRUCT MODEL
+    # ========================================
+
+    model = build_cnn(
+        candidate["config"],
+        input_shape=X_test.shape[1:],
+        num_classes=4
+    )
+
+    model.set_weights(candidate["weights"])
+
+    # ========================================
+    # PREDICTION
+    # ========================================
+
+    probabilities = model.predict(
+        X_test,
+        verbose=0
+    )
+
+    predictions = np.argmax(
+        probabilities,
+        axis=1
+    )
+
+    # ========================================
+    # CLASSIFICATION REPORT
+    # ========================================
+
+    print(f"\nClassification Report - Rank {rank}")
+
+    print(
+        classification_report(
+            y_test,
+            predictions,
+            labels=[0, 1, 2, 3],
+            target_names=class_names,
+            digits=4,
+            zero_division=0
+        )
+    )
+
+    # ========================================
+    # CONFUSION MATRIX
+    # ========================================
+
+    cm = confusion_matrix(
+        y_test,
+        predictions,
+        labels=[0, 1, 2, 3],
+        normalize=normalize
+    )
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+
+    disp = ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=class_names
+    )
+
+    disp.plot(
+        ax=ax,
+        cmap="Blues",
+        values_format=".2f" if normalize else "d"
+    )
+
+    ax.set_title(
+        f"Test Confusion Matrix - Rank {rank}\n"
+        f"Validation F1: {candidate['val_f1']:.4f} | "
+        f"Test F1: {candidate['test_f1']:.4f}"
+    )
+
+    plt.tight_layout()
+
+    return fig, ax
