@@ -24,8 +24,8 @@ from model_training.cnn_model import (
 # ========================================
 
 load_npz_flag = False
-grid_search_flag = False
-cross_player_test_flag = False
+grid_search_flag = True
+cross_player_test_flag = True
 
 EPOCHS = 100
 BATCH_SIZE = 8
@@ -38,9 +38,9 @@ SAVE_DIR = ROOT_DIR / "data" / "processed"
 SAVE_DIR.mkdir(parents=True, exist_ok=True)
 # alen hilmi player_YunzheChen
 selected_players = [
-    "alen",
+
     "player_YunzheChen",
-    "hilmi"
+    "alen"
 ]
 
 config = {
@@ -61,6 +61,36 @@ config = {
     "learning_rate": 0.001
 }
 
+# ========================================
+# RESULT PATH
+# ========================================
+RANDOM_SEEDS = [
+    42,
+    123,
+    456,
+    789,
+    2026
+]
+RESULT_DIR = ROOT_DIR / "results"
+RESULT_DIR.mkdir(parents=True, exist_ok=True)
+
+training_timestamp = datetime.now().strftime(
+    "%Y%m%d_%H%M%S"
+)
+
+training_mode = (
+    "grid_search" if grid_search_flag
+    else "single_model"
+)
+
+test_mode = (
+    "cross_player" if cross_player_test_flag
+    else "random_split"
+)
+
+CSV_PATH = RESULT_DIR / (
+    f"{training_mode}_{test_mode}_{training_timestamp}.csv"
+)
 # ========================================
 # LOAD DATA
 # ========================================
@@ -309,44 +339,76 @@ else:
     configs = [config]
     print("Mode: Single model training")
 
-print(f"Number of configurations: {len(configs)}")
+print("Number of configurations:", len(configs))
+print("Number of random seeds:", len(RANDOM_SEEDS))
+print("Total runs:", len(configs) * len(RANDOM_SEEDS))
 
-# ========================================
-# MODEL TRAINING
-# ========================================
 
-results_df, top_models = grid_search(
+results_df, summary_df, top_models = grid_search(
     configs,
+
     X_train,
     y_train,
+
     X_val,
     y_val,
+
+    X_test,
+    y_test,
+
     epochs=EPOCHS,
     batch_size=BATCH_SIZE,
-    top_k=10 if grid_search_flag else 1
+
+    top_k=10 if grid_search_flag else 1,
+
+    random_seeds=RANDOM_SEEDS,
+
+    csv_path=CSV_PATH
 )
 
 # ========================================
 # DISPLAY VALIDATION RESULTS
 # ========================================
 
+# ========================================
+# DISPLAY FINAL RESULTS
+# ========================================
 columns = [
+    "rank",
     "config_id",
+
     "filters",
     "kernel_sizes",
     "strides",
+    "pooling_type",
     "global_pooling",
     "dense_units",
+    "l2_reg",
+
     "parameters",
     "macs",
     "training_memory_kib",
-    "val_accuracy",
-    "val_f1"
+
+    "train_ce_loss_mean",
+    "val_ce_loss_mean",
+    "val_ce_loss_std",
+    "val_ce_loss_max",
+
+    "test_ce_loss_mean",
+
+    "val_f1_mean",
+    "val_f1_std",
+
+    "test_f1_mean",
+    "test_f1_std"
 ]
 
+print("\nFINAL CONFIGURATION SUMMARY")
+
 print(
-    results_df[columns]
+    summary_df[columns]
     .head(10)
+    .round(6)
     .to_string(index=False)
 )
 

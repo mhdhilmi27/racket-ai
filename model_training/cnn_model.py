@@ -1,5 +1,5 @@
 import tensorflow as tf
-
+from pathlib import Path
 from itertools import product
 from tensorflow.keras import layers, regularizers
 import time
@@ -23,39 +23,33 @@ def generate_param_grid():
     param_grid = {
 
         "filters": [
-            [8],
             [16],
-            [8, 16],
-            [16, 32]
+            [10, 16],
+
         ],
 
         "kernel_sizes": [
             [5],
+            [10],
             [15],
-            [31],
-            [5, 5],
             [15, 9],
-            [31, 15]
         ],
 
         "strides": [
-            [1],
             [2],
             [4],
-            [1, 1],
-            [2, 2],
-            [4, 4]
+            [8, 2]
         ],
 
-        "dense_units": [0, 8, 16],
+        "dense_units": [8, 16],
 
-        "pool_size": [1],
+        "pool_size": [2, 3],
 
-        "pooling_type": ["none"],
+        "pooling_type": ["none","average", "max"],
 
         "global_pooling": ["average", "max"],
 
-        "l2_reg": [0, 0.0001],
+        "l2_reg": [0,  0.001],
 
         "dropout_rate": [0],
 
@@ -72,18 +66,31 @@ def generate_param_grid():
 
         config = dict(zip(keys, values))
 
-        # Number of convolutional layers must match
+        num_layers = len(config["filters"])
+
+        # Broadcast single kernel size to all layers
+        if len(config["kernel_sizes"]) == 1:
+            config["kernel_sizes"] = (
+                    config["kernel_sizes"] * num_layers
+            )
+
+        # Broadcast single stride to all layers
+        if len(config["strides"]) == 1:
+            config["strides"] = (
+                    config["strides"] * num_layers
+            )
+
+        # Check compatibility
         if not (
-            len(config["filters"])
-            == len(config["kernel_sizes"])
-            == len(config["strides"])
+                num_layers
+                == len(config["kernel_sizes"])
+                == len(config["strides"])
         ):
             continue
 
         configs.append(config)
 
     return configs
-
 
 # ========================================
 # BUILD CNN MODEL
@@ -297,79 +304,65 @@ def grid_search(
     y_train,
     X_val,
     y_val,
+    X_test,
+    y_test,
     epochs=100,
     batch_size=16,
-    top_k=10
+    top_k=10,
+    random_seeds=(42, 123, 456),
+    csv_path=None
 ):
 
     results = []
     top_models = []
+    architecture_results = []
 
-    for idx, config in enumerate(configs):
+    configs = list(configs)
+    random_seeds = list(random_seeds)
 
-        tf.keras.backend.clear_session()
-        tf.keras.utils.set_random_seed(42)
+    if not configs:
+        raise ValueError("No valid configurations")
 
-        print("\n" + "=" * 60)
-        print(f"Configuration {idx + 1}/{len(configs)}")
-        print(config)
+    if not random_seeds:
+        raise ValueError("No random seeds provided")
 
-        # ========================================
-        # BUILD MODEL
-        # ========================================
+    if top_k < 1:
+        raise ValueError("top_k must be at least 1")
 
-        model = build_cnn(
-            config,
-            input_shape=X_train.shape[1:],
-            num_classes=4
+    total_runs = len(configs) * len(random_seeds)
+    run_id = 0
+
+    # ========================================
+    # INITIALIZE CSV PATH
+    # ========================================
+
+    if csv_path is not None:
+
+        csv_path = Path(csv_path)
+
+        csv_path.parent.mkdir(
+            parents=True,
+            exist_ok=True
         )
 
-        num_params = model.count_params()
-        macs = calculate_macs(model)
-        receptive_field = calculate_receptive_field(config)
-
-        if len(configs) == 1:
-            model.summary()
-
-        # ========================================
-        # CALLBACKS
-        # ========================================
-
-        early_stopping = tf.keras.callbacks.EarlyStopping(
-            monitor="val_loss",
-            patience=15,
-            restore_best_weights=True
+        summary_path = csv_path.with_name(
+            f"{csv_path.stem}_summary.csv"
         )
 
-        # ========================================
-        # TRAIN MODEL
-        # ========================================
+    # ========================================
+    # EVALUATION FUNCTION
+    # ========================================
 
-        start_time = time.perf_counter()
+    def evaluate_dataset(model, X, y):
 
-        history = model.fit(
-            X_train,
-            y_train,
-
-            validation_data=(X_val, y_val),
-
-            epochs=epochs,
-            batch_size=batch_size,
-
-            callbacks=[early_stopping],
-
-            shuffle=True,
-            verbose=1 if len(configs) == 1 else 0
+        total_loss, _ = model.evaluate(
+            X,
+            y,
+            verbose=0
         )
-
-        training_time = time.perf_counter() - start_time
-
-        # ========================================
-        # VALIDATION
-        # ========================================
 
         probabilities = model.predict(
-            X_val,
+            X,
             verbose=0
         )
 
@@ -378,37 +371,322 @@ def grid_search(
             axis=1
         )
 
-        val_accuracy = accuracy_score(
-            y_val,
+        accuracy = accuracy_score(
+            y,
             predictions
         )
 
-        val_f1 = f1_score(
-            y_val,
+        macro_f1 = f1_score(
+            y,
             predictions,
             labels=[0, 1, 2, 3],
             average="macro",
             zero_division=0
         )
 
-        val_loss, _ = model.evaluate(
-            X_val,
-            y_val,
-            verbose=0
+        class_f1 = f1_score(
+            y,
+            predictions,
+            labels=[0, 1, 2, 3],
+            average=None,
+            zero_division=0
         )
 
+        # Pure cross-entropy without regularization
+        ce_loss = float(
+            tf.reduce_mean(
+                tf.keras.losses.sparse_categorical_crossentropy(
+                    y,
+                    probabilities
+                )
+            ).numpy()
+        )
+
+        # Regularization loss
+        reg_loss = (
+            float(tf.add_n(model.losses).numpy())
+            if model.losses
+            else 0.0
+        )
+
+        return {
+            "loss": float(total_loss),
+            "ce_loss": ce_loss,
+            "reg_loss": reg_loss,
+            "accuracy": float(accuracy),
+            "f1": float(macro_f1),
+            "class_f1": class_f1,
+            "predictions": predictions
+        }
+
+    # ========================================
+    # GRID SEARCH LOOP
+    # ========================================
+
+    for idx, config in enumerate(configs):
+
+        seed_results = []
+        seed_models = []
+
+        print("\n" + "=" * 70)
+        print(f"Configuration {idx + 1}/{len(configs)}")
+        print(config)
+
         # ========================================
-        # STORE RESULTS
+        # RANDOM SEED LOOP
         # ========================================
 
-        result = {
+        for seed in random_seeds:
+
+            run_id += 1
+
+            tf.keras.backend.clear_session()
+            tf.keras.utils.set_random_seed(seed)
+
+            print("\n" + "-" * 70)
+            print(f"Run {run_id}/{total_runs}")
+            print(f"Configuration: {idx + 1}/{len(configs)}")
+            print(f"Random seed: {seed}")
+
+            # ========================================
+            # BUILD MODEL
+            # ========================================
+
+            model = build_cnn(
+                config,
+                input_shape=X_train.shape[1:],
+                num_classes=4
+            )
+
+            num_params = model.count_params()
+            macs = calculate_macs(model)
+            receptive_field = calculate_receptive_field(config)
+
+            parameter_memory_kib = num_params * 4 / 1024
+            training_memory_kib = num_params * 16 / 1024
+
+            if len(configs) == 1 and seed == random_seeds[0]:
+
+                model.summary()
+
+            # ========================================
+            # CALLBACKS
+            # ========================================
+
+            early_stopping = tf.keras.callbacks.EarlyStopping(
+                monitor="val_loss",
+                patience=15,
+                restore_best_weights=True
+            )
+
+            # ========================================
+            # TRAIN MODEL
+            # ========================================
+
+            start_time = time.perf_counter()
+
+            history = model.fit(
+                X_train,
+                y_train,
+
+                validation_data=(X_val, y_val),
+
+                epochs=epochs,
+                batch_size=batch_size,
+
+                callbacks=[early_stopping],
+
+                shuffle=True,
+                verbose=1 if total_runs == 1 else 0
+            )
+
+            training_time = (
+                time.perf_counter() - start_time
+            )
+
+            # ========================================
+            # TRAINING SET EVALUATION
+            # ========================================
+
+            train_metrics = evaluate_dataset(
+                model,
+                X_train,
+                y_train
+            )
+
+            # ========================================
+            # VALIDATION SET EVALUATION
+            # ========================================
+
+            val_metrics = evaluate_dataset(
+                model,
+                X_val,
+                y_val
+            )
+
+            # ========================================
+            # TEST SET EVALUATION
+            # ========================================
+
+            test_metrics = evaluate_dataset(
+                model,
+                X_test,
+                y_test
+            )
+
+            # ========================================
+            # STORE INDIVIDUAL RUN
+            # ========================================
+
+            result = {
+                "run_id": run_id,
+                "config_id": idx,
+
+                **config,
+
+                "seed": seed,
+
+                # Training performance
+                "train_accuracy": train_metrics["accuracy"],
+                "train_f1": train_metrics["f1"],
+                "train_loss": train_metrics["loss"],
+                "train_ce_loss": train_metrics["ce_loss"],
+                "train_reg_loss": train_metrics["reg_loss"],
+
+                # Validation performance
+                "val_accuracy": val_metrics["accuracy"],
+                "val_f1": val_metrics["f1"],
+                "val_loss": val_metrics["loss"],
+                "val_ce_loss": val_metrics["ce_loss"],
+                "val_reg_loss": val_metrics["reg_loss"],
+
+                # Test performance
+                "test_accuracy": test_metrics["accuracy"],
+                "test_f1": test_metrics["f1"],
+                "test_loss": test_metrics["loss"],
+                "test_ce_loss": test_metrics["ce_loss"],
+                "test_reg_loss": test_metrics["reg_loss"],
+
+                # Individual test class performance
+                "forehand_f1": test_metrics["class_f1"][0],
+                "backhand_f1": test_metrics["class_f1"][1],
+                "overhead_f1": test_metrics["class_f1"][2],
+                "idle_f1": test_metrics["class_f1"][3],
+
+                # Generalization gap
+                "f1_gap": (
+                    val_metrics["f1"]
+                    - test_metrics["f1"]
+                ),
+
+                "ce_loss_gap": (
+                    test_metrics["ce_loss"]
+                    - val_metrics["ce_loss"]
+                ),
+
+                # Model complexity
+                "parameters": num_params,
+                "macs": macs,
+
+                "receptive_field": receptive_field,
+                "receptive_field_ms": receptive_field * 10,
+
+                "parameter_memory_kib": parameter_memory_kib,
+                "training_memory_kib": training_memory_kib,
+
+                # Training information
+                "epochs_trained": len(
+                    history.history["loss"]
+                ),
+
+                "training_time": training_time
+            }
+
+            results.append(result)
+            seed_results.append(result)
+
+            # ========================================
+            # STORE MODEL WEIGHTS
+            # ========================================
+
+            candidate = {
+                **result,
+
+                "config": config.copy(),
+
+                "weights": model.get_weights(),
+
+                "history": history.history.copy(),
+
+                "train_predictions": train_metrics["predictions"],
+
+                "val_predictions": val_metrics["predictions"],
+
+                "test_predictions": test_metrics["predictions"]
+            }
+
+            seed_models.append(candidate)
+
+            # ========================================
+            # SAVE INTERMEDIATE CSV
+            # ========================================
+
+            if csv_path is not None:
+
+                pd.DataFrame(results).to_csv(
+                    csv_path,
+                    index=False
+                )
+
+            # ========================================
+            # DISPLAY INDIVIDUAL RUN
+            # ========================================
+
+            for name, metrics in [
+                ("TRAINING", train_metrics),
+                ("VALIDATION", val_metrics),
+                ("TEST", test_metrics)
+            ]:
+
+                print(f"\n{name} PERFORMANCE")
+                print("-" * 40)
+
+                print(f"Accuracy:            {metrics['accuracy']:.4f}")
+                print(f"Macro F1:            {metrics['f1']:.4f}")
+                print(f"Total loss:          {metrics['loss']:.6f}")
+                print(f"Cross-entropy loss:  {metrics['ce_loss']:.6f}")
+                print(f"Regularization loss: {metrics['reg_loss']:.6f}")
+
+            print("\nTEST CLASS PERFORMANCE")
+            print("-" * 40)
+
+            print(f"Forehand F1: {test_metrics['class_f1'][0]:.4f}")
+            print(f"Backhand F1: {test_metrics['class_f1'][1]:.4f}")
+            print(f"Overhead F1: {test_metrics['class_f1'][2]:.4f}")
+            print(f"Idle F1:     {test_metrics['class_f1'][3]:.4f}")
+
+            print("\nMODEL COMPLEXITY")
+            print("-" * 40)
+
+            print(f"Parameters:       {num_params}")
+            print(f"MACs:             {macs}")
+            print(f"Receptive field:  {receptive_field} samples")
+            print(f"Parameter memory: {parameter_memory_kib:.2f} KiB")
+            print(f"Training memory:  {training_memory_kib:.2f} KiB")
+            print(f"Training time:    {training_time:.2f} s")
+
+        # ========================================
+        # AGGREGATE RESULTS ACROSS RANDOM SEEDS
+        # ========================================
+
+        seed_df = pd.DataFrame(seed_results)
+
+        summary = {
             "config_id": idx,
 
             **config,
 
-            "val_accuracy": val_accuracy,
-            "val_f1": val_f1,
-            "val_loss": val_loss,
+            "num_seeds": len(random_seeds),
 
             "parameters": num_params,
             "macs": macs,
@@ -416,113 +694,307 @@ def grid_search(
             "receptive_field": receptive_field,
             "receptive_field_ms": receptive_field * 10,
 
-            "parameter_memory_kib": num_params * 4 / 1024,
-            "training_memory_kib": num_params * 16 / 1024,
+            "parameter_memory_kib": parameter_memory_kib,
+            "training_memory_kib": training_memory_kib,
 
-            "epochs_trained": len(history.history["loss"]),
-            "training_time": training_time
+            "total_training_time": seed_df[
+                "training_time"
+            ].sum()
         }
 
-        results.append(result)
+        metrics_to_aggregate = [
 
-        print(f"Validation accuracy: {val_accuracy:.4f}")
-        print(f"Validation F1:       {val_f1:.4f}")
-        print(f"Validation loss:     {val_loss:.4f}")
-        print(f"Parameters:          {num_params}")
-        print(f"MACs:                {macs}")
-        print(f"Receptive field:     {receptive_field} samples")
-        print(f"Training time:       {training_time:.2f} s")
+            # Training
+            "train_accuracy",
+            "train_f1",
+            "train_loss",
+            "train_ce_loss",
+            "train_reg_loss",
+
+            # Validation
+            "val_accuracy",
+            "val_f1",
+            "val_loss",
+            "val_ce_loss",
+            "val_reg_loss",
+
+            # Test
+            "test_accuracy",
+            "test_f1",
+            "test_loss",
+            "test_ce_loss",
+            "test_reg_loss",
+
+            # Individual test classes
+            "forehand_f1",
+            "backhand_f1",
+            "overhead_f1",
+            "idle_f1",
+
+            # Generalization
+            "f1_gap",
+            "ce_loss_gap",
+
+            # Training information
+            "epochs_trained",
+            "training_time"
+        ]
+
+        for metric in metrics_to_aggregate:
+
+            summary[f"{metric}_mean"] = (
+                seed_df[metric].mean()
+            )
+
+            summary[f"{metric}_std"] = (
+                seed_df[metric].std(ddof=1)
+                if len(seed_df) > 1
+                else np.nan
+            )
+
+            summary[f"{metric}_min"] = (
+                seed_df[metric].min()
+            )
+
+            summary[f"{metric}_max"] = (
+                seed_df[metric].max()
+            )
+
+        architecture_results.append(summary)
 
         # ========================================
-        # KEEP TOP K MODELS
+        # SELECT REPRESENTATIVE MODEL
         # ========================================
 
-        candidate = {
-            **result,
+        representative = min(
+            seed_models,
 
-            "config": config.copy(),
-
-            "weights": model.get_weights(),
-
-            "history": history.history.copy()
-        }
-
-        top_models.append(candidate)
-
-        # Rank by:
-        # 1. Higher validation F1
-        # 2. Fewer parameters
-        # 3. Fewer MACs
-        # 4. Lower validation loss
-
-        top_models.sort(
             key=lambda x: (
-                -x["val_f1"],
-                x["parameters"],
-                x["macs"],
-                x["val_loss"]
+                abs(
+                    x["val_f1"]
+                    - summary["val_f1_mean"]
+                ),
+
+                abs(
+                    x["val_ce_loss"]
+                    - summary["val_ce_loss_mean"]
+                )
             )
         )
 
-        # Retain only the top K models
+        representative.update(summary)
+
+        # ========================================
+        # KEEP TOP K CONFIGURATIONS
+        # ========================================
+
+        top_models.append(representative)
+
+        # Prioritize classification performance,
+        # then cross-entropy loss, stability,
+        # and finally model complexity.
+
+        top_models.sort(
+            key=lambda x: (
+                -x["val_f1_mean"],
+
+                x["val_ce_loss_mean"],
+
+                x["val_f1_std"]
+                if np.isfinite(x["val_f1_std"])
+                else 0.0,
+
+                x["parameters"],
+
+                x["macs"]
+            )
+        )
+
         top_models = top_models[:top_k]
 
         # ========================================
-        # DISPLAY CURRENT BEST
+        # SAVE INTERMEDIATE SUMMARY
         # ========================================
 
-        if top_models:
+        if csv_path is not None:
 
-            print(
-                f"Current best F1: "
-                f"{top_models[0]['val_f1']:.4f}"
+            pd.DataFrame(
+                architecture_results
+            ).to_csv(
+                summary_path,
+                index=False
             )
 
+        # ========================================
+        # DISPLAY CONFIGURATION SUMMARY
+        # ========================================
+
+        print("\n" + "=" * 70)
+        print(f"CONFIGURATION {idx + 1} SUMMARY")
+        print("=" * 70)
+
+        for prefix, name in [
+            ("train", "TRAINING"),
+            ("val", "VALIDATION"),
+            ("test", "TEST")
+        ]:
+
+            print(f"\n{name} PERFORMANCE")
+            print("-" * 40)
+
+            for metric, display_name in [
+                ("accuracy", "Accuracy"),
+                ("f1", "Macro F1"),
+                ("loss", "Total loss"),
+                ("ce_loss", "Cross-entropy loss"),
+                ("reg_loss", "Regularization loss")
+            ]:
+
+                mean_value = summary[
+                    f"{prefix}_{metric}_mean"
+                ]
+
+                std_value = summary[
+                    f"{prefix}_{metric}_std"
+                ]
+
+                precision = (
+                    6 if "loss" in metric else 4
+                )
+
+                print(
+                    f"{display_name:22s}: "
+                    f"{mean_value:.{precision}f} "
+                    f"+/- {std_value:.{precision}f}"
+                )
+
+        print("\nMODEL COMPLEXITY")
+        print("-" * 40)
+
+        print(f"Parameters:       {num_params}")
+        print(f"MACs:             {macs}")
+        print(f"Training memory:  {training_memory_kib:.2f} KiB")
+
+        print(
+            f"Representative seed: "
+            f"{representative['seed']}"
+        )
+
+        print("\nCURRENT BEST CONFIGURATION")
+        print("-" * 40)
+
+        print(
+            f"Mean validation F1: "
+            f"{top_models[0]['val_f1_mean']:.4f}"
+        )
+
+        print(
+            f"Mean validation CE loss: "
+            f"{top_models[0]['val_ce_loss_mean']:.6f}"
+        )
+
     # ========================================
-    # SORT ALL RESULTS
+    # INDIVIDUAL RUN RESULTS
     # ========================================
 
     results_df = pd.DataFrame(results)
 
     results_df = results_df.sort_values(
+        by=["config_id", "seed"]
+    ).reset_index(drop=True)
+
+    # ========================================
+    # CONFIGURATION SUMMARY
+    # ========================================
+
+    summary_df = pd.DataFrame(
+        architecture_results
+    )
+
+    summary_df = summary_df.sort_values(
         by=[
-            "val_f1",
+            "val_f1_mean",
+            "val_ce_loss_mean",
+            "val_f1_std",
             "parameters",
-            "macs",
-            "val_loss"
+            "macs"
         ],
+
         ascending=[
             False,
+            True,
             True,
             True,
             True
         ]
     ).reset_index(drop=True)
 
+    summary_df.insert(
+        0,
+        "rank",
+        np.arange(1, len(summary_df) + 1)
+    )
+
     # ========================================
-    # DISPLAY TOP K MODELS
+    # SAVE FINAL CSV RESULTS
     # ========================================
 
-    print("\n" + "=" * 60)
-    print(f"TOP {len(top_models)} MODELS")
-    print("=" * 60)
+    if csv_path is not None:
 
-    for rank, candidate in enumerate(top_models, start=1):
+        results_df.to_csv(
+            csv_path,
+            index=False
+        )
+
+        summary_df.to_csv(
+            summary_path,
+            index=False
+        )
+
+        print(f"\nIndividual results: {csv_path}")
+        print(f"Configuration summary: {summary_path}")
+
+    # ========================================
+    # DISPLAY TOP K CONFIGURATIONS
+    # ========================================
+
+    print("\n" + "=" * 70)
+    print(f"TOP {len(top_models)} CONFIGURATIONS")
+    print("=" * 70)
+
+    for rank, candidate in enumerate(
+        top_models,
+        start=1
+    ):
 
         candidate["rank"] = rank
 
         print(
             f"Rank {rank:2d} | "
-            f"Config {candidate['config_id']:3d} | "
-            f"F1: {candidate['val_f1']:.4f} | "
-            f"Acc: {candidate['val_accuracy']:.4f} | "
+            f"Config {candidate['config_id']:4d} | "
+
+            f"Val F1: "
+            f"{candidate['val_f1_mean']:.4f} "
+            f"+/- {candidate['val_f1_std']:.4f} | "
+
+            f"Val CE: "
+            f"{candidate['val_ce_loss_mean']:.6f} | "
+
+            f"Test F1: "
+            f"{candidate['test_f1_mean']:.4f} "
+            f"+/- {candidate['test_f1_std']:.4f} | "
+
+            f"Test CE: "
+            f"{candidate['test_ce_loss_mean']:.6f} | "
+
             f"Params: {candidate['parameters']:6d} | "
+
             f"MACs: {candidate['macs']:8d}"
         )
 
     tf.keras.backend.clear_session()
 
-    return results_df, top_models
+    return results_df, summary_df, top_models
 
 # ========================================
 # EVALUATE TOP MODELS ON TEST SET
