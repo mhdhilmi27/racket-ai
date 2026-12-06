@@ -40,7 +40,8 @@ SAVE_DIR.mkdir(parents=True, exist_ok=True)
 selected_players = [
 
     "player_YunzheChen",
-    "alen"
+    "alen",
+    'hilmi'
 ]
 
 config = {

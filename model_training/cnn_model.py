@@ -18,38 +18,40 @@ from sklearn.metrics import (
 # GENERATE PARAMETER GRID
 # ========================================
 
+from itertools import product
+
+
 def generate_param_grid():
 
     param_grid = {
 
         "filters": [
+            [10],
             [16],
-            [10, 16],
-
         ],
 
         "kernel_sizes": [
-            [5],
             [10],
             [15],
-            [15, 9],
+            [20],
+
         ],
 
         "strides": [
             [2],
             [4],
-            [8, 2]
+
         ],
 
         "dense_units": [8, 16],
 
-        "pool_size": [2, 3],
+        "pool_size": [2],
 
-        "pooling_type": ["none","average", "max"],
+        "pooling_type": ["none", "average", "max"],
 
-        "global_pooling": ["average", "max"],
+        "global_pooling": ["max", "average"],
 
-        "l2_reg": [0,  0.001],
+        "l2_reg": [0, 0.001, 0.0001],
 
         "dropout_rate": [0],
 
@@ -68,27 +70,62 @@ def generate_param_grid():
 
         num_layers = len(config["filters"])
 
-        # Broadcast single kernel size to all layers
+        # ========================================
+        # BROADCAST KERNEL SIZES AND STRIDES
+        # ========================================
+
         if len(config["kernel_sizes"]) == 1:
             config["kernel_sizes"] = (
-                    config["kernel_sizes"] * num_layers
+                config["kernel_sizes"] * num_layers
             )
 
-        # Broadcast single stride to all layers
         if len(config["strides"]) == 1:
             config["strides"] = (
-                    config["strides"] * num_layers
+                config["strides"] * num_layers
             )
 
-        # Check compatibility
+        # ========================================
+        # CHECK COMPATIBILITY
+        # ========================================
+
         if not (
-                num_layers
-                == len(config["kernel_sizes"])
-                == len(config["strides"])
+            num_layers
+            == len(config["kernel_sizes"])
+            == len(config["strides"])
+        ):
+            continue
+
+        # ========================================
+        # REMOVE REDUNDANT POOLING CONFIGURATIONS
+        # ========================================
+
+        pooling_type = config["pooling_type"]
+        pool_size = config["pool_size"]
+        global_pooling = config["global_pooling"]
+
+        # Redundancy 1:
+        # Pool size does not matter without local pooling
+        if pooling_type == "none":
+
+            if pool_size != param_grid["pool_size"][0]:
+                continue
+
+            config["pool_size"] = 1
+
+        # Redundancy 2:
+        # Local max pooling followed by global max pooling
+        # is redundant for a single convolutional layer
+        if (
+            num_layers == 1
+            and pooling_type == "max"
+            and global_pooling == "max"
+            and config["spatial_dropout_rate"] == 0
         ):
             continue
 
         configs.append(config)
+
+    print(f"Number of valid configurations: {len(configs)}")
 
     return configs
 
@@ -355,11 +392,38 @@ def grid_search(
 
     def evaluate_dataset(model, X, y):
 
-        total_loss, _ = model.evaluate(
+        # ========================================
+        # TOTAL LOSS
+        # ========================================
+
+        evaluation = model.evaluate(
             X,
             y,
-            verbose=0
+            verbose=0,
+            return_dict=True
         )
+
+        total_loss = float(evaluation["loss"])
+
+        # ========================================
+        # REGULARIZATION LOSS
+        # ========================================
+
+        reg_loss = (
+            float(tf.add_n(model.losses).numpy())
+            if model.losses
+            else 0.0
+        )
+
+        # ========================================
+        # PURE CROSS-ENTROPY LOSS
+        # ========================================
+
+        ce_loss = total_loss - reg_loss
+
+        # ========================================
+        # PREDICTIONS
+        # ========================================
 
         probabilities = model.predict(
             X,
@@ -370,6 +434,10 @@ def grid_search(
             probabilities,
             axis=1
         )
+
+        # ========================================
+        # CLASSIFICATION METRICS
+        # ========================================
 
         accuracy = accuracy_score(
             y,
@@ -392,25 +460,8 @@ def grid_search(
             zero_division=0
         )
 
-        # Pure cross-entropy without regularization
-        ce_loss = float(
-            tf.reduce_mean(
-                tf.keras.losses.sparse_categorical_crossentropy(
-                    y,
-                    probabilities
-                )
-            ).numpy()
-        )
-
-        # Regularization loss
-        reg_loss = (
-            float(tf.add_n(model.losses).numpy())
-            if model.losses
-            else 0.0
-        )
-
         return {
-            "loss": float(total_loss),
+            "loss": total_loss,
             "ce_loss": ce_loss,
             "reg_loss": reg_loss,
             "accuracy": float(accuracy),
