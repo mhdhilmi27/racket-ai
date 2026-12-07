@@ -1,0 +1,616 @@
+# C++ CNN Training Verification
+
+## 1. Overview
+
+This module verifies the correctness of the embedded C++ CNN implementation by comparing its training performance against the Python reference implementation.
+
+The C++ CNN is implemented from scratch without external machine learning libraries such as TensorFlow Lite or Eigen. It supports both forward and backward propagation, enabling training and inference directly on resource-constrained embedded devices.
+
+Before deploying the CNN to Arduino Nano 33 BLE Sense, this experiment verifies its end-to-end training behavior on a PC.
+
+The main objectives are:
+
+- Verify forward and backward propagation.
+- Verify mini-batch gradient accumulation.
+- Verify Adam optimization and L2 regularization.
+- Verify model parameter serialization between Python and C++.
+- Compare Python and C++ training convergence.
+- Establish a reference implementation for future Arduino deployment.
+
+## 2. Directory Structure
+
+```text
+racket-ai/
+├── Embed/
+│   └── CppCNN/
+│       ├── models/
+│       │   ├── cnn.h
+│       │   └── cnn.cpp
+│       └── src/
+│           ├── model_config.h
+│           ├── layers/
+│           ├── losses/
+│           ├── optimizers/
+│           └── training/
+│
+└── Verifying/
+    ├── PythonCNN/
+    │   └── ...
+    │
+    └── TestC/
+        ├── README.md
+        ├── CMakeLists.txt
+        ├── export_dataset.py
+        ├── main.cpp
+        ├── compare_results.py
+        ├── test_data/
+        └── build/
+```
+
+The reusable CNN implementation is located in `Embed/CppCNN/`.
+
+The PC verification code, exported datasets, compiled executable and experimental results are located in `Verifying/TestC/`.
+
+This separation ensures that the embedded CNN library remains independent of the PC verification environment.
+
+## 3. CNN Architecture
+
+The CNN processes six-channel IMU measurements for badminton stroke recognition.
+
+Input channels:
+
+- Accelerometer: ax, ay, az
+- Gyroscope: gx, gy, gz
+
+Each input sample contains 200 temporal measurements, corresponding to a two-second window at a sampling frequency of 100 Hz.
+
+| Layer | Configuration | Output Shape |
+|---|---|---|
+| Input | 200 samples, 6 channels | (200, 6) |
+| Conv1D | 16 filters, kernel size 10, stride 4 | (48, 16) |
+| ReLU | Activation | (48, 16) |
+| Average Pooling | Pool size 2 | (24, 16) |
+| Global Max Pooling | Temporal dimension | (16,) |
+| Dense | 8 neurons | (8,) |
+| ReLU | Activation | (8,) |
+| Dense | 4 neurons | (4,) |
+| Softmax | Classification probabilities | (4,) |
+
+The four output classes are:
+
+| Label | Class |
+|---|---|
+| 0 | Forehand |
+| 1 | Backhand |
+| 2 | Overhead |
+| 3 | Idle |
+
+Total trainable parameters: **1,148**
+
+All model parameters are stored in a contiguous one-dimensional float32 array.
+
+## 4. Training Configuration
+
+| Parameter | Value |
+|---|---|
+| Batch size | 8 |
+| Number of epochs | 100 |
+| Optimizer | Adam |
+| Learning rate | 0.001 |
+| L2 regularization | 0.001 |
+| Adam beta1 | 0.9 |
+| Adam beta2 | 0.999 |
+| Adam epsilon | 1e-8 |
+| Random seed | 42 |
+| Dropout | Disabled |
+| Spatial dropout | Disabled |
+
+The CNN architecture and training hyperparameters are defined in:
+
+```text
+Embed/CppCNN/src/model_config.h
+```
+
+Experiment-specific settings, such as the number of epochs and initialization method, are defined in:
+
+```text
+Verifying/TestC/main.cpp
+```
+
+## 5. Software Requirements
+
+The current verification environment uses Windows, Python, CMake and the MinGW-w64 GCC compiler provided by MSYS2 UCRT64.
+
+### 5.1 Python dependencies
+
+Install the required Python packages:
+
+```bash
+pip install numpy pandas matplotlib scikit-learn
+```
+
+The existing `IMUDataLoader` and Python CNN framework are also required.
+
+### 5.2 CMake
+
+Install CMake using Windows PowerShell:
+
+```powershell
+winget install --id Kitware.CMake -e
+```
+
+Alternatively, download CMake from:
+
+https://cmake.org/download/
+
+Ensure that CMake is added to the system PATH.
+
+Verify the installation:
+
+```powershell
+cmake --version
+```
+
+### 5.3 C++ compiler
+
+A C++ compiler supporting C++17 is required.
+
+For MSYS2 UCRT64, install GCC and Make from the MSYS2 UCRT64 terminal if they are not already installed:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make
+```
+
+The following directory should be available in the Windows PATH:
+
+```text
+C:\msys64\ucrt64\bin
+```
+
+Verify the compiler and build tool:
+
+```powershell
+g++ --version
+mingw32-make --version
+```
+
+## 6. Step 1: Prepare and Export the Dataset
+
+From the repository root, enter the C++ verification directory:
+
+```powershell
+cd Verifying/TestC
+```
+
+Execute the dataset export script:
+
+```powershell
+python export_dataset.py
+```
+
+The script performs the following operations:
+
+1. Load the raw IMU dataset using `IMUDataLoader`.
+2. Extract 200-sample IMU windows.
+3. Combine data from the selected players.
+4. Split the dataset into training, validation and test subsets.
+5. Calculate normalization parameters using training data only.
+6. Apply Z-normalization to all three subsets.
+7. Export the datasets in binary format.
+8. Initialize the Python CNN.
+9. Export the initial model parameters.
+10. Optionally train the Python reference model and export its training history.
+
+The dataset split is:
+
+| Dataset | Proportion |
+|---|---:|
+| Training | 60% |
+| Validation | 20% |
+| Test | 20% |
+
+All generated files are saved in:
+
+```text
+Verifying/TestC/test_data/
+```
+
+### 6.1 Python reference training
+
+To train the Python reference model, set the following flag in `export_dataset.py`:
+
+```python
+TRAIN_PYTHON_REFERENCE = True
+```
+
+If only the datasets and initial model weights are required, set:
+
+```python
+TRAIN_PYTHON_REFERENCE = False
+```
+
+Disabling Python reference training does not disable dataset or initial weight export.
+
+When comparing Python and C++ training results, ensure that the Python training history corresponds to the same exported dataset, model configuration and initial weights.
+
+### 6.2 Exported files
+
+| File | Description |
+|---|---|
+| `X_train.bin` | Normalized training inputs |
+| `y_train.bin` | Training labels |
+| `X_val.bin` | Normalized validation inputs |
+| `y_val.bin` | Validation labels |
+| `X_test.bin` | Normalized test inputs |
+| `y_test.bin` | Test labels |
+| `dataset_info.txt` | Dataset sizes and dimensions |
+| `mean.bin` | Channel-wise training mean |
+| `std.bin` | Channel-wise training standard deviation |
+| `initial_weights.bin` | Initial CNN parameters |
+| `python_history.npz` | Python training history |
+| `python_trained_weights.bin` | Final Python model parameters |
+
+Input samples and model parameters are stored as little-endian float32 values. Labels are stored as uint8 values.
+
+The input data follows the row-major memory layout:
+
+```text
+(N, WINDOW_SIZE, INPUT_CHANNELS)
+```
+
+## 7. Step 2: Configure the C++ Experiment
+
+Open `Verifying/TestC/main.cpp`.
+
+The following flags control the training experiment:
+
+```cpp
+constexpr int EPOCHS = 100;
+
+constexpr uint32_t TEST_SEED = 42;
+
+constexpr bool USE_EXTERNAL_WEIGHTS = true;
+
+constexpr bool SHUFFLE_DATA = true;
+
+const std::filesystem::path DATA_DIR = "test_data";
+```
+
+### 7.1 External weight initialization
+
+```cpp
+constexpr bool USE_EXTERNAL_WEIGHTS = true;
+```
+
+The C++ CNN loads its initial parameters from `initial_weights.bin`, generated by the Python CNN.
+
+This ensures that both implementations start from identical model parameter values.
+
+This mode is recommended when comparing Python and C++ convergence.
+
+### 7.2 Random weight initialization
+
+```cpp
+constexpr bool USE_EXTERNAL_WEIGHTS = false;
+```
+
+The C++ CNN initializes its model parameters internally using He-uniform initialization.
+
+This mode allows independent C++ training without requiring Python-exported initial weights.
+
+### 7.3 Dataset shuffling
+
+```cpp
+constexpr bool SHUFFLE_DATA = true;
+```
+
+Training sample indices are shuffled before each epoch.
+
+The dataset itself is not rearranged in memory. Instead, samples are copied into a reusable mini-batch buffer according to the shuffled indices.
+
+## 8. Step 3: Configure CMake
+
+From `Verifying/TestC/`, execute:
+
+```powershell
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+```
+
+Command arguments:
+
+| Argument | Description |
+|---|---|
+| `-S .` | Current directory contains CMakeLists.txt |
+| `-B build` | Store generated build files in build/ |
+| `-G "MinGW Makefiles"` | Select the MinGW build system |
+| `-DCMAKE_BUILD_TYPE=Release` | Enable Release-mode compiler optimizations |
+
+The CMake configuration compiles the embedded CNN source files into a static library:
+
+```text
+libcnn_core.a
+```
+
+The PC verification executable is linked against this library.
+
+If the build directory was already configured using another CMake generator, remove or rename the old build directory before configuring it again.
+
+## 9. Step 4: Compile the C++ CNN
+
+Execute:
+
+```powershell
+cmake --build build --config Release
+```
+
+Expected successful build output:
+
+```text
+[ 81%] Linking CXX static library libcnn_core.a
+[ 81%] Built target cnn_core
+[ 90%] Building CXX object .../main.cpp.obj
+[100%] Linking CXX executable train_pc.exe
+[100%] Built target train_pc
+```
+
+The generated executable is located at:
+
+```text
+Verifying/TestC/build/train_pc.exe
+```
+
+To perform a clean rebuild:
+
+```powershell
+cmake --build build --clean-first --config Release
+```
+
+A clean rebuild is useful after modifying CNN headers, source files or model configuration.
+
+## 10. Step 5: Run the C++ Training Test
+
+Execute:
+
+```powershell
+.\build\train_pc.exe
+```
+
+The current working directory must remain `Verifying/TestC/`, because the executable accesses the dataset through the relative path `test_data/`.
+
+The program performs the following operations:
+
+1. Load the training, validation and test datasets.
+2. Validate the dataset dimensions.
+3. Initialize the CNN parameters and Adam optimizer.
+4. Evaluate the initial model.
+5. Shuffle training samples before each epoch.
+6. Extract mini-batches.
+7. Execute forward and backward propagation.
+8. Accumulate and average parameter gradients.
+9. Apply L2 regularization.
+10. Perform one Adam update per mini-batch.
+11. Evaluate the validation dataset after each epoch.
+12. Evaluate the final model on the training, validation and test datasets.
+13. Export the training history and trained model parameters.
+
+Example terminal output:
+
+```text
+Epoch   1/100 | CE: ... | Reg: ... | Total: ... | Acc: ... | Val CE: ... | Val Acc: ...
+Epoch   2/100 | CE: ... | Reg: ... | Total: ... | Acc: ... | Val CE: ... | Val Acc: ...
+...
+Epoch 100/100 | CE: ... | Reg: ... | Total: ... | Acc: ... | Val CE: ... | Val Acc: ...
+```
+
+### 10.1 Output files
+
+After training, the following files are generated in `test_data/`:
+
+| File | Description |
+|---|---|
+| `cpp_history.csv` | Epoch-level training and validation metrics |
+| `cpp_final_results.csv` | Final training, validation and test performance |
+| `cpp_trained_weights.bin` | Final trained model parameters |
+
+### 10.2 Recorded metrics
+
+The training history includes:
+
+- Cross-entropy loss
+- L2 regularization loss
+- Total training loss
+- Training accuracy
+- Validation cross-entropy loss
+- Validation regularization loss
+- Validation total loss
+- Validation accuracy
+- Training time per epoch
+- Adam optimizer step counter
+
+The Adam step counter is checked to ensure exactly one parameter update is performed per mini-batch.
+
+## 11. Step 6: Compare Python and C++ Results
+
+Execute:
+
+```powershell
+python compare_results.py
+```
+
+The comparison script reads:
+
+```text
+test_data/python_history.npz
+test_data/cpp_history.csv
+```
+
+It generates six comparison plots:
+
+1. Training cross-entropy loss
+2. L2 regularization loss
+3. Total training loss
+4. Training accuracy
+5. Validation cross-entropy loss
+6. Validation accuracy
+
+The comparison figure is saved as:
+
+```text
+test_data/comparison.png
+```
+
+Identical learning curves are not strictly required. Python and C++ use different random number generators for dataset shuffling, and floating-point computation order may differ.
+
+The primary objective is to verify comparable convergence speed, final loss and classification accuracy.
+
+## 12. Verification Results
+
+The initial PC verification experiment successfully demonstrated comparable training behavior between the Python and C++ CNN implementations.
+
+Approximate results observed from the generated comparison plots:
+
+| Metric | Python CNN | C++ CNN |
+|---|---:|---:|
+| Final training CE | Near zero | Near zero |
+| Final L2 regularization loss | 0.026 | 0.028 |
+| Final training accuracy | Approximately 100% | Approximately 100% |
+| Final validation CE | Approximately 0.03 | Approximately 0.03 |
+| Final validation accuracy | Approximately 99% | Approximately 99% |
+
+Both implementations demonstrate very similar convergence behavior throughout 100 training epochs.
+
+The results provide strong end-to-end evidence that the C++ CNN training implementation functions as intended.
+
+However, this experiment is a functional convergence test rather than a complete element-wise numerical verification of every intermediate activation and gradient. The reported validation accuracy also describes the current pooled dataset split, not necessarily generalization to unseen players.
+
+## 13. Common Compilation Problems
+
+### Function was not declared in this scope
+
+Example:
+
+```text
+error: 'dense_forward' was not declared in this scope
+```
+
+Check that:
+
+- The corresponding header is included.
+- The function declaration exists in the header.
+- The header guard is unique.
+- The function name matches the implementation.
+
+### Undefined reference
+
+Example:
+
+```text
+undefined reference to `Adam::reset()'
+```
+
+This indicates that compilation has succeeded, but the linker cannot locate the function implementation.
+
+Check that:
+
+- The corresponding .cpp file is not empty.
+- The function has an actual implementation.
+- The declaration and implementation have identical signatures.
+- The source file is included in CMakeLists.txt.
+
+To check the size of all C++ source files:
+
+```powershell
+Get-ChildItem ../../Embed/CppCNN -Recurse -Filter *.cpp |
+    Select-Object FullName, Length
+```
+
+### Dataset directory does not exist
+
+Ensure that the executable is launched from:
+
+```text
+Verifying/TestC/
+```
+
+rather than from the build directory.
+
+Also ensure that `export_dataset.py` has been executed successfully.
+
+### Model and dataset dimension mismatch
+
+Ensure that the Python configuration and C++ `model_config.h` use the same input dimensions, architecture and number of output classes.
+
+Regenerate the exported datasets and initial weights after changing the CNN architecture.
+
+## 14. Complete Execution Commands
+
+The complete verification procedure on Windows with MinGW is:
+
+```powershell
+cd Verifying/TestC
+
+python export_dataset.py
+
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+
+cmake --build build --config Release
+
+.\build\train_pc.exe
+
+python compare_results.py
+```
+
+If the dataset has already been exported, the Python export step can be skipped.
+
+If CMake has already been configured, only the build and execution commands are required after modifying the C++ source code.
+
+## 15. Future Arduino Deployment
+
+After completing the PC verification, the same C++ CNN core will be deployed to Arduino Nano 33 BLE Sense.
+
+The planned embedded architecture uses the PC as the experiment controller and Arduino as the training computation unit.
+
+The PC will:
+
+- Calculate normalization mean and variance.
+- Initialize and distribute global model parameters.
+- Shuffle the training dataset.
+- Divide the dataset into mini-batches.
+- Transmit raw IMU batches sequentially.
+- Aggregate returned training and evaluation metrics.
+- Perform federated model averaging.
+
+The Arduino will:
+
+- Receive model parameters and normalization statistics.
+- Perform Z-normalization locally.
+- Execute forward and backward propagation.
+- Accumulate mini-batch gradients.
+- Update model parameters using Adam.
+- Evaluate test samples without updating parameters.
+- Return training metrics and model parameters to the PC.
+
+Unlike the current PC verification experiment, the Arduino experiment will receive raw IMU measurements rather than previously normalized inputs.
+
+The existing `train_batch()` and `evaluate_batch()` interfaces will be reused to minimize modifications to the verified CNN core.
+
+## 16. Current Implementation Status
+
+- [x] Python CNN implementation
+- [x] C++ CNN implementation
+- [x] Forward and backward propagation
+- [x] Mini-batch gradient accumulation
+- [x] Adam optimizer
+- [x] L2 regularization
+- [x] External model initialization
+- [x] Binary model parameter serialization
+- [x] PC compilation and execution
+- [x] Python and C++ convergence comparison
+- [ ] Arduino CNN deployment
+- [ ] On-device normalization
+- [ ] Sequential mini-batch communication
+- [ ] On-device training verification
+- [ ] Embedded federated learning
+- [ ] Continual learning
+
+The successful PC verification establishes the foundation for the subsequent embedded training experiments.
