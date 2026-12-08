@@ -256,7 +256,24 @@ for name, (X_data, y_data) in datasets.items():
         f"X={X_data.shape}, "
         f"y={y_data.shape}"
     )
+    np.ascontiguousarray(
+        X_data,
+        dtype="<f4"
+    ).tofile(
+        EXPORT_DIR / f"X_{name}_raw.bin"
+    )
 
+
+# Calculate variance using training data only
+variance = np.var(
+    X_train,
+    axis=(0, 1),
+    keepdims=True
+)
+
+variance.flatten().astype("<f4").tofile(
+    EXPORT_DIR / "variance.bin"
+)
 
 # ============================================================
 # 7. Export dataset information

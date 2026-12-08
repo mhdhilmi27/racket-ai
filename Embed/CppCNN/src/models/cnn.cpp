@@ -1,12 +1,12 @@
 #include "cnn.h"
-#include "../src/model_config.h"
+#include "../model_config.h"
 
-#include "../src/layers/dense.h"
-#include "../src/layers/convolution.h"
-#include "../src/layers/activation.h"
-#include "../src/layers/pooling.h"
+#include "../layers/dense.h"
+#include "../layers/convolution.h"
+#include "../layers/activation.h"
+#include "../layers/pooling.h"
 
-#include "../src/losses/cross_entropy.h"
+#include "../losses/cross_entropy.h"
 
 #include <cmath>
 #include <cstring>

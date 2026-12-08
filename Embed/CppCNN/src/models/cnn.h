@@ -1,7 +1,7 @@
 #ifndef CPPCNN_CNN_H
 #define CPPCNN_CNN_H
 
-#include "../src/model_config.h"
+#include "../model_config.h"
 
 
 class CNN

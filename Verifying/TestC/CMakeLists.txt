@@ -21,7 +21,7 @@ add_library(
     cnn_core STATIC
 
     # Model
-    ${CPP_CNN_DIR}/models/cnn.cpp
+    ${CPP_CNN_DIR}/src/models/cnn.cpp
 
     # Layers
     ${CPP_CNN_DIR}/src/layers/dense.cpp

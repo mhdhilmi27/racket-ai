@@ -1,7 +1,7 @@
 #include "trainer.h"
 
 #include "../model_config.h"
-#include "../../models/cnn.h"
+#include "../models/cnn.h"
 #include "../optimizers/adam.h"
 #include "../losses/cross_entropy.h"
 
