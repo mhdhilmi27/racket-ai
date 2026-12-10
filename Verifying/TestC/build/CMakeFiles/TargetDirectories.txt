@@ -1,0 +1,4 @@
+/Users/hilmi/local/racket-ai/Verifying/TestC/build/CMakeFiles/cnn_core.dir
+/Users/hilmi/local/racket-ai/Verifying/TestC/build/CMakeFiles/train_pc.dir
+/Users/hilmi/local/racket-ai/Verifying/TestC/build/CMakeFiles/edit_cache.dir
+/Users/hilmi/local/racket-ai/Verifying/TestC/build/CMakeFiles/rebuild_cache.dir

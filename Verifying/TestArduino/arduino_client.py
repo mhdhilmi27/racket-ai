@@ -27,6 +27,11 @@ MAX_BATCH_SIZE = 8
 
 CHUNK_SIZE = 512
 
+# Keep the firmware's 512-byte ACK boundary, but pace USB writes so
+# the Nano's receive buffer can drain between bursts.
+USB_WRITE_SIZE = 32
+USB_WRITE_DELAY = 0.002
+
 
 RX_CHUNK_SIZE = 32
 CHUNK_ACK = b"\x06"
@@ -134,13 +139,21 @@ class ArduinoClient:
 
     def write_exact(self, data):
 
-        written = self.ser.write(data)
+        sent = 0
 
-        if written != len(data):
+        while sent < len(data):
 
-            raise RuntimeError(
-                "Incomplete serial write"
+            written = self.ser.write(
+                data[sent:sent + USB_WRITE_SIZE]
             )
+
+            if not written:
+
+                raise RuntimeError("Incomplete serial write")
+
+            sent += written
+            self.ser.flush()
+            time.sleep(USB_WRITE_DELAY)
 
 
     def read_exact(self, length):

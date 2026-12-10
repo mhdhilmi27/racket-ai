@@ -1,0 +1,37 @@
+{
+    "filters": [
+        16
+    ],
+    "kernel_sizes": [
+        10
+    ],
+    "strides": [
+        4
+    ],
+    "dense_units": 8,
+    "pool_size": 2,
+    "pooling_type": "average",
+    "global_pooling": "max",
+    "l2_reg": 0.001,
+    "dropout_rate": 0,
+    "spatial_dropout_rate": 0,
+    "learning_rate": 0.001,
+    "input_channels": 6,
+    "window_size": 200,
+    "num_classes": 4,
+    "class_names": [
+        "forehand",
+        "backhand",
+        "overhead",
+        "idle"
+    ],
+    "selected_players": [
+        "hilmi",
+        "player_YunzheChen",
+        "alen",
+        "ning"
+    ],
+    "random_state": 42,
+    "epochs": 100,
+    "batch_size": 8
+}

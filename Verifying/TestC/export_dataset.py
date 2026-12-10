@@ -1,3 +1,4 @@
+import argparse
 import sys
 from pathlib import Path
 
@@ -57,13 +58,22 @@ EPOCHS = 100
 BATCH_SIZE = 8
 
 # Export initial weights without necessarily training Python
-TRAIN_PYTHON_REFERENCE = True
+parser = argparse.ArgumentParser(description="Export CNN verification datasets")
+parser.add_argument(
+    "--export-only", action="store_true",
+    help="Export datasets and initial weights without training the Python model",
+)
+TRAIN_PYTHON_REFERENCE = not parser.parse_args().export_only
 
 SELECTED_PLAYERS = [
     "hilmi",
     "player_YunzheChen",
     "alen",
     "ning"
+]
+
+SELECTED_PLAYERS = [
+    "player_YunzheChen"
 ]
 
 config = {
@@ -191,6 +201,14 @@ std = np.maximum(std, 1e-8)
 
 
 # Apply identical normalization to all datasets
+# Retain the original samples for normalization on the Arduino.
+raw_datasets = {
+    "train": X_train,
+    "val": X_val,
+    "test": X_test,
+}
+variance = np.var(X_train, axis=(0, 1), keepdims=True)
+
 X_train = ((X_train - mean) / std).astype(np.float32)
 
 X_val = ((X_val - mean) / std).astype(np.float32)
@@ -257,20 +275,14 @@ for name, (X_data, y_data) in datasets.items():
         f"y={y_data.shape}"
     )
     np.ascontiguousarray(
-        X_data,
+        raw_datasets[name],
         dtype="<f4"
     ).tofile(
         EXPORT_DIR / f"X_{name}_raw.bin"
     )
 
 
-# Calculate variance using training data only
-variance = np.var(
-    X_train,
-    axis=(0, 1),
-    keepdims=True
-)
-
+# Export variance measured before normalization.
 variance.flatten().astype("<f4").tofile(
     EXPORT_DIR / "variance.bin"
 )
