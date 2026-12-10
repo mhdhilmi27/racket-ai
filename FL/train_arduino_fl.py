@@ -16,7 +16,7 @@ from arduino_client import (
 
 
 TEST_DIR = Path(__file__).resolve().parent
-DEFAULT_DATA_DIR = TEST_DIR.parent / "TestC" / "test_data"
+DEFAULT_DATA_DIR = TEST_DIR.parent / "Verifying" / "TestC" / "test_data"
 
 
 def load_dataset(data_dir: Path, name: str):
