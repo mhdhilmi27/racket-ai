@@ -69,7 +69,7 @@ class BoardSession:
                     f"[{self.name}] Board reported CRC/size error: val1={val1:#x}, val2={val2:#x}"
                 )
 
-    async def wait_and_pull_epoch_weights(self, wait_timeout: float = 120.0):
+    async def wait_and_pull_epoch_weights(self, wait_timeout: float = 300.0):
         """Waits for STATUS_EPOCH_READY from this board, then pulls and verifies all chunks."""
         st_pkt = None
         while not self.ctrl_q.empty():
