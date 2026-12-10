@@ -2,17 +2,17 @@
 #include <ArduinoBLE.h>
 #include "CppCNN.h"
 
-#include <stdint.h>
 #include <math.h>
+#include <stdint.h>
+#include <string.h>
 
 #include "fl_ble.h"
 
-
 // ============================================================
-// 1. Configuration
+// 1. Board & Protocol Configuration
 // ============================================================
 
-// Change to "RacketFL_02" when flashing the second board
+// Change to "RacketFL_02" when flashing the second Arduino
 constexpr const char* DEVICE_NAME = "RacketFL_01";
 
 constexpr int MAX_BATCH_SIZE = BATCH_SIZE;
@@ -24,197 +24,161 @@ constexpr uint32_t SERIAL_TIMEOUT_MS = 10000;
 constexpr size_t CHUNK_SIZE = 512;
 constexpr size_t TX_CHUNK_SIZE = 32;
 constexpr uint8_t CHUNK_ACK = 0x06;
-
 constexpr int HEADER_SIZE = 19;
 
-// Serial Commands (PC -> Arduino)
-constexpr uint8_t INIT_MODEL  = 0x01;
-constexpr uint8_t TRAIN_BATCH = 0x02;
-constexpr uint8_t EVAL_BATCH  = 0x03;
-constexpr uint8_t GET_WEIGHTS = 0x04;
-constexpr uint8_t END_EPOCH   = 0x05; // Triggers BLE FedAvg sync at end of epoch
-
-static_assert(sizeof(float) == 4, "Protocol requires float32");
-
-
-// ============================================================
-// 2. Static memory buffers
-// ============================================================
-
-// Contiguous weight buffer shared between CppCNN and fl_ble (1,148 floats = 4,592 B)
-static float model_weights[NUM_PARAMS];
-
-// Normalization statistics: (6,)
-static float norm_mean[INPUT_CHANNELS];
-static float norm_variance[INPUT_CHANNELS];
-static float norm_inv_std[INPUT_CHANNELS];
-
-// Input batch: (8, 200, 6)
-static float batch_data[MAX_BATCH_SIZE * INPUT_SIZE];
-
-// Labels: (8,)
-static uint8_t batch_labels[MAX_BATCH_SIZE];
-
-static bool model_initialized = false;
-static uint32_t last_batch_id = 0;
-static uint32_t epoch_sample_count = 0;
-
-
-// ============================================================
-// 3. Packet header
-// ============================================================
+enum SerialCommand : uint8_t
+{
+    INIT_MODEL  = 0x01,
+    TRAIN_BATCH = 0x02,
+    EVAL_BATCH  = 0x03,
+    GET_WEIGHTS = 0x04,
+    END_EPOCH   = 0x05
+};
 
 struct PacketHeader
 {
     uint32_t magic;
-    uint8_t command;
+    uint8_t  command;
     uint32_t batch_id;
     uint16_t batch_size;
     uint32_t payload_length;
     uint32_t expected_crc;
 };
 
+static_assert(sizeof(float) == 4, "Protocol requires 32-bit float");
 
 // ============================================================
-// 4. Little-endian decoding
+// 2. Static SRAM Working Buffers & State
 // ============================================================
 
-uint16_t read_uint16(const uint8_t* data)
+// Contiguous weight buffer shared directly with fl_ble (1,148 floats = 4,592 B)
+static float model_weights[NUM_PARAMS];
+
+static float norm_mean[INPUT_CHANNELS];
+static float norm_variance[INPUT_CHANNELS];
+static float norm_inv_std[INPUT_CHANNELS];
+
+// Mini-batch buffer in SRAM: (8, 1200) = 38,400 bytes
+static float batch_data[MAX_BATCH_SIZE * INPUT_SIZE];
+static uint8_t batch_labels[MAX_BATCH_SIZE];
+
+static bool model_initialized = false;
+static uint32_t last_batch_id = 0;
+static uint32_t epoch_sample_count = 0;
+
+// ============================================================
+// 3. Low-Level Serial, CRC-32 & BLE Keep-Alive Helpers
+// ============================================================
+
+uint32_t crc32_update(uint32_t crc, const uint8_t* data, size_t len)
 {
-    return
-        static_cast<uint16_t>(data[0])
-        | (static_cast<uint16_t>(data[1]) << 8);
+    for (size_t i = 0; i < len; i++)
+    {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++)
+        {
+            crc = (crc >> 1) ^ (0xEDB88320UL & -(crc & 1UL));
+        }
+    }
+    return crc;
 }
 
-uint32_t read_uint32(const uint8_t* data)
+uint16_t read_uint16(const uint8_t* buf)
 {
-    return
-        static_cast<uint32_t>(data[0])
-        | (static_cast<uint32_t>(data[1]) << 8)
-        | (static_cast<uint32_t>(data[2]) << 16)
-        | (static_cast<uint32_t>(data[3]) << 24);
+    return static_cast<uint16_t>(buf[0]) |
+           (static_cast<uint16_t>(buf[1]) << 8);
 }
 
-
-// ============================================================
-// 5. USB reception & transmission (with BLE keep-alive polling)
-// ============================================================
+uint32_t read_uint32(const uint8_t* buf)
+{
+    return static_cast<uint32_t>(buf[0]) |
+           (static_cast<uint32_t>(buf[1]) << 8) |
+           (static_cast<uint32_t>(buf[2]) << 16) |
+           (static_cast<uint32_t>(buf[3]) << 24);
+}
 
 bool read_exact(uint8_t* destination, size_t num_bytes)
 {
     size_t received = 0;
-    uint32_t last_receive_time = millis();
+    uint32_t start_ms = millis();
 
     while (received < num_bytes)
     {
-        // Keep BLE link alive during multi-kilobyte Serial batch transfers
+        // Keep BLE radio serviced during multi-kilobyte USB Serial transfers
         fl_ble_poll();
 
-        if (Serial.available() > 0)
+        while (Serial.available() > 0 && received < num_bytes)
         {
-            int value = Serial.read();
-            if (value >= 0)
+            int byte_val = Serial.read();
+            if (byte_val >= 0)
             {
-                destination[received++] = static_cast<uint8_t>(value);
-                last_receive_time = millis();
+                destination[received++] = static_cast<uint8_t>(byte_val);
+                start_ms = millis();
             }
         }
-        else
-        {
-            delay(1);
-        }
 
-        if (millis() - last_receive_time > SERIAL_TIMEOUT_MS)
+        if ((millis() - start_ms) > SERIAL_TIMEOUT_MS)
         {
-            Serial.print("ERROR_RX_TIMEOUT,");
-            Serial.print(received);
-            Serial.print(",");
-            Serial.println(num_bytes);
             return false;
         }
     }
-
     return true;
 }
 
 bool write_exact(const uint8_t* source, size_t num_bytes)
 {
     size_t sent = 0;
-    uint32_t last_send_time = millis();
+    uint32_t start_ms = millis();
 
     while (sent < num_bytes)
     {
         fl_ble_poll();
 
-        size_t remaining = num_bytes - sent;
-        size_t write_size = remaining < 64 ? remaining : 64;
+        size_t to_send = num_bytes - sent;
+        if (to_send > 64)
+        {
+            to_send = 64;
+        }
 
-        size_t written = Serial.write(source + sent, write_size);
+        size_t written = Serial.write(source + sent, to_send);
         if (written > 0)
         {
             sent += written;
-            last_send_time = millis();
+            start_ms = millis();
         }
-        else
-        {
-            delay(1);
-        }
-
-        if (millis() - last_send_time > SERIAL_TIMEOUT_MS)
+        else if ((millis() - start_ms) > SERIAL_TIMEOUT_MS)
         {
             return false;
         }
     }
-
     return true;
 }
 
-
-// ============================================================
-// 6. Receive acknowledged chunks
-// ============================================================
-
-bool receive_payload(uint8_t* destination, size_t total_bytes)
+bool wait_for_ack()
 {
-    size_t received = 0;
-
-    while (received < total_bytes)
-    {
-        size_t remaining = total_bytes - received;
-        size_t chunk_size = remaining < CHUNK_SIZE ? remaining : CHUNK_SIZE;
-
-        if (!read_exact(destination + received, chunk_size))
-        {
-            return false;
-        }
-
-        received += chunk_size;
-        Serial.write(CHUNK_ACK);
-    }
-
-    return true;
-}
-
-
-// ============================================================
-// 7. Receive packet header
-// ============================================================
-
-bool receive_header(PacketHeader& header)
-{
-    uint8_t buffer[HEADER_SIZE];
-
-    if (!read_exact(buffer, HEADER_SIZE))
+    uint8_t ack = 0;
+    if (!read_exact(&ack, 1))
     {
         return false;
     }
+    return ack == CHUNK_ACK;
+}
 
-    header.magic = read_uint32(buffer);
-    header.command = buffer[4];
-    header.batch_id = read_uint32(buffer + 5);
-    header.batch_size = read_uint16(buffer + 9);
-    header.payload_length = read_uint32(buffer + 11);
-    header.expected_crc = read_uint32(buffer + 15);
+bool receive_header(PacketHeader& header)
+{
+    uint8_t raw[HEADER_SIZE];
+    if (!read_exact(raw, HEADER_SIZE))
+    {
+        Serial.println("ERROR_HEADER_TIMEOUT");
+        return false;
+    }
+
+    header.magic          = read_uint32(&raw[0]);
+    header.command        = raw[4];
+    header.batch_id       = read_uint32(&raw[5]);
+    header.batch_size     = read_uint16(&raw[9]);
+    header.payload_length = read_uint32(&raw[11]);
+    header.expected_crc   = read_uint32(&raw[15]);
 
     if (header.magic != MAGIC_NUMBER)
     {
@@ -222,37 +186,39 @@ bool receive_header(PacketHeader& header)
         return false;
     }
 
+    Serial.write(CHUNK_ACK);
     return true;
 }
 
-
-// ============================================================
-// 8. CRC32
-// ============================================================
-
-uint32_t crc32_update(uint32_t crc, const uint8_t* data, size_t length)
+bool receive_payload(uint8_t* destination, size_t total_bytes, uint32_t& crc)
 {
-    for (size_t i = 0; i < length; i++)
+    size_t offset = 0;
+    while (offset < total_bytes)
     {
-        crc ^= data[i];
-        for (int bit = 0; bit < 8; bit++)
+        size_t chunk_len = total_bytes - offset;
+        if (chunk_len > CHUNK_SIZE)
         {
-            if (crc & 1)
-            {
-                crc = (crc >> 1) ^ 0xEDB88320UL;
-            }
-            else
-            {
-                crc >>= 1;
-            }
+            chunk_len = CHUNK_SIZE;
         }
+
+        if (!read_exact(destination + offset, chunk_len))
+        {
+            Serial.print("ERROR_RX_TIMEOUT,");
+            Serial.print(offset);
+            Serial.print(",");
+            Serial.println(total_bytes);
+            return false;
+        }
+
+        crc = crc32_update(crc, destination + offset, chunk_len);
+        offset += chunk_len;
+        Serial.write(CHUNK_ACK);
     }
-    return crc;
+    return true;
 }
 
-
 // ============================================================
-// 9. Normalization initialization & execution
+// 4. On-Device Z-Normalization
 // ============================================================
 
 bool initialize_normalization()
@@ -284,11 +250,11 @@ bool normalize_batch(uint16_t B)
         {
             for (int c = 0; c < INPUT_CHANNELS; c++)
             {
-                int index = n * INPUT_SIZE + t * INPUT_CHANNELS + c;
-                batch_data[index] =
-                    (batch_data[index] - norm_mean[c]) * norm_inv_std[c];
+                int idx = n * INPUT_SIZE + t * INPUT_CHANNELS + c;
+                batch_data[idx] =
+                    (batch_data[idx] - norm_mean[c]) * norm_inv_std[c];
 
-                if (!isfinite(batch_data[index]))
+                if (!isfinite(batch_data[idx]))
                 {
                     return false;
                 }
@@ -298,9 +264,8 @@ bool normalize_batch(uint16_t B)
     return true;
 }
 
-
 // ============================================================
-// 11. Initialize CNN
+// 5. Serial Command Handlers (Training + BLE FL Hooks)
 // ============================================================
 
 bool handle_initialization(const PacketHeader& header)
@@ -311,39 +276,27 @@ bool handle_initialization(const PacketHeader& header)
         return false;
     }
 
-    const size_t expected_bytes =
-        sizeof(model_weights) + sizeof(norm_mean) + sizeof(norm_variance);
+    constexpr size_t weights_bytes  = NUM_PARAMS * sizeof(float);
+    constexpr size_t stats_bytes    = INPUT_CHANNELS * sizeof(float);
+    constexpr size_t expected_bytes = weights_bytes + 2 * stats_bytes;
 
-    if (header.payload_length != expected_bytes ||
+    if (header.batch_id != 0 ||
         header.batch_size != 0 ||
-        header.batch_id != 0)
+        header.payload_length != expected_bytes)
     {
-        Serial.println("ERROR_INIT_LENGTH");
-        return false;
-    }
-
-    model_initialized = false;
-    Serial.write(CHUNK_ACK);
-
-    if (!receive_payload(reinterpret_cast<uint8_t*>(model_weights), sizeof(model_weights)))
-    {
-        return false;
-    }
-    if (!receive_payload(reinterpret_cast<uint8_t*>(norm_mean), sizeof(norm_mean)))
-    {
-        return false;
-    }
-    if (!receive_payload(reinterpret_cast<uint8_t*>(norm_variance), sizeof(norm_variance)))
-    {
+        Serial.println("ERROR_INIT_HEADER");
         return false;
     }
 
     uint32_t crc = 0xFFFFFFFFUL;
-    crc = crc32_update(crc, reinterpret_cast<const uint8_t*>(model_weights), sizeof(model_weights));
-    crc = crc32_update(crc, reinterpret_cast<const uint8_t*>(norm_mean), sizeof(norm_mean));
-    crc = crc32_update(crc, reinterpret_cast<const uint8_t*>(norm_variance), sizeof(norm_variance));
-    crc ^= 0xFFFFFFFFUL;
+    if (!receive_payload(reinterpret_cast<uint8_t*>(model_weights), weights_bytes, crc) ||
+        !receive_payload(reinterpret_cast<uint8_t*>(norm_mean), stats_bytes, crc) ||
+        !receive_payload(reinterpret_cast<uint8_t*>(norm_variance), stats_bytes, crc))
+    {
+        return false;
+    }
 
+    crc = ~crc;
     if (crc != header.expected_crc)
     {
         Serial.println("ERROR_CRC_MISMATCH");
@@ -354,7 +307,7 @@ bool handle_initialization(const PacketHeader& header)
     {
         if (!isfinite(model_weights[i]))
         {
-            Serial.println("ERROR_INVALID_WEIGHT");
+            Serial.println("ERROR_NONFINITE_WEIGHTS");
             return false;
         }
     }
@@ -380,11 +333,6 @@ bool handle_initialization(const PacketHeader& header)
     return true;
 }
 
-
-// ============================================================
-// 12. Receive and process one batch
-// ============================================================
-
 bool handle_batch(const PacketHeader& header)
 {
     if (!model_initialized)
@@ -393,73 +341,58 @@ bool handle_batch(const PacketHeader& header)
         return false;
     }
 
+    // Block incoming batches while BLE is uploading/averaging/downloading weights
     if (fl_ble_is_busy())
     {
         Serial.println("ERROR_BLE_BUSY");
         return false;
     }
 
-    // Allow either continuous batch IDs across epochs or resetting to 1 each epoch
-    if (header.batch_id != last_batch_id + 1 && header.batch_id != 1)
-    {
-        Serial.println("ERROR_BATCH_ID");
-        return false;
-    }
-
-    const uint16_t B = header.batch_size;
+    uint16_t B = header.batch_size;
     if (B == 0 || B > MAX_BATCH_SIZE)
     {
         Serial.println("ERROR_BATCH_SIZE");
         return false;
     }
 
-    const size_t input_bytes = B * INPUT_SIZE * sizeof(float);
-    const size_t label_bytes = B * sizeof(uint8_t);
+    // Support both continuous batch IDs across epochs and per-epoch resets to 1
+    if (header.batch_id != last_batch_id + 1 && header.batch_id != 1)
+    {
+        Serial.println("ERROR_BATCH_ID");
+        return false;
+    }
 
-    if (header.payload_length != input_bytes + label_bytes)
+    size_t data_bytes     = static_cast<size_t>(B) * INPUT_SIZE * sizeof(float);
+    size_t label_bytes    = static_cast<size_t>(B) * sizeof(uint8_t);
+    size_t expected_bytes = data_bytes + label_bytes;
+
+    if (header.payload_length != expected_bytes)
     {
         Serial.println("ERROR_PAYLOAD_LENGTH");
         return false;
     }
 
-    Serial.write(CHUNK_ACK);
-
-    uint32_t receive_start = micros();
-    if (!receive_payload(reinterpret_cast<uint8_t*>(batch_data), input_bytes))
-    {
-        return false;
-    }
-    if (!receive_payload(batch_labels, label_bytes))
-    {
-        return false;
-    }
-    uint32_t receive_time = micros() - receive_start;
-
+    uint32_t rx_start = micros();
     uint32_t crc = 0xFFFFFFFFUL;
-    crc = crc32_update(crc, reinterpret_cast<const uint8_t*>(batch_data), input_bytes);
-    crc = crc32_update(crc, batch_labels, label_bytes);
-    crc ^= 0xFFFFFFFFUL;
+    if (!receive_payload(reinterpret_cast<uint8_t*>(batch_data), data_bytes, crc) ||
+        !receive_payload(batch_labels, label_bytes, crc))
+    {
+        return false;
+    }
+    uint32_t receive_time_us = micros() - rx_start;
 
+    crc = ~crc;
     if (crc != header.expected_crc)
     {
         Serial.println("ERROR_CRC_MISMATCH");
         return false;
     }
 
-    for (int n = 0; n < B; n++)
+    for (uint16_t i = 0; i < B; i++)
     {
-        if (batch_labels[n] >= NUM_CLASSES)
+        if (batch_labels[i] >= NUM_CLASSES)
         {
-            Serial.println("ERROR_LABEL");
-            return false;
-        }
-    }
-
-    for (int i = 0; i < B * INPUT_SIZE; i++)
-    {
-        if (!isfinite(batch_data[i]))
-        {
-            Serial.println("ERROR_NONFINITE");
+            Serial.println("ERROR_INVALID_LABEL");
             return false;
         }
     }
@@ -470,34 +403,31 @@ bool handle_batch(const PacketHeader& header)
         Serial.println("ERROR_NORMALIZATION");
         return false;
     }
-    uint32_t norm_time = micros() - norm_start;
+    uint32_t norm_time_us = micros() - norm_start;
 
     uint32_t compute_start = micros();
-    TrainingResult result;
+    auto result = (header.command == TRAIN_BATCH)
+                      ? train_batch(batch_data, batch_labels, B)
+                      : evaluate_batch(batch_data, batch_labels, B);
+    uint32_t compute_time_us = micros() - compute_start;
 
-    if (header.command == TRAIN_BATCH)
-    {
-        result = train_batch(batch_data, batch_labels, B);
-        if (result.success)
-        {
-            epoch_sample_count += B;
-        }
-    }
-    else
-    {
-        result = evaluate_batch(batch_data, batch_labels, B);
-    }
+    fl_ble_poll();
 
-    uint32_t compute_time = micros() - compute_start;
-
-    if (!result.success || !isfinite(result.total_loss) || !isfinite(result.accuracy))
+    if (!result.success ||
+        !isfinite(result.ce_loss) ||
+        !isfinite(result.reg_loss) ||
+        !isfinite(result.total_loss) ||
+        !isfinite(result.accuracy))
     {
-        model_initialized = false;
         Serial.println("ERROR_CNN_COMPUTE");
         return false;
     }
 
     last_batch_id = header.batch_id;
+    if (header.command == TRAIN_BATCH)
+    {
+        epoch_sample_count += B;
+    }
 
     Serial.print("BATCH_OK,");
     Serial.print(header.batch_id);
@@ -506,29 +436,76 @@ bool handle_batch(const PacketHeader& header)
     Serial.print(",");
     Serial.print(crc);
     Serial.print(",");
-    Serial.print(receive_time);
+    Serial.print(receive_time_us);
     Serial.print(",");
-    Serial.print(norm_time);
+    Serial.print(norm_time_us);
     Serial.print(",");
-    Serial.print(compute_time);
+    Serial.print(compute_time_us);
     Serial.print(",");
-    Serial.print(result.ce_loss, 8);
+    Serial.print(result.ce_loss, 6);
     Serial.print(",");
-    Serial.print(result.reg_loss, 8);
+    Serial.print(result.reg_loss, 6);
     Serial.print(",");
-    Serial.print(result.total_loss, 8);
+    Serial.print(result.total_loss, 6);
     Serial.print(",");
-    Serial.print(result.accuracy, 8);
+    Serial.print(result.accuracy, 6);
     Serial.print(",");
     Serial.println(get_optimizer_step());
-
     return true;
 }
 
+bool handle_get_weights(const PacketHeader& header)
+{
+    if (!model_initialized)
+    {
+        Serial.println("ERROR_NOT_INITIALIZED");
+        return false;
+    }
 
-// ============================================================
-// 13. End local epoch -> export weights & notify PC over BLE
-// ============================================================
+    if (header.payload_length != 0 || header.expected_crc != 0)
+    {
+        Serial.println("ERROR_GET_WEIGHTS_HEADER");
+        return false;
+    }
+
+    get_model_weights(model_weights);
+
+    size_t total_bytes = NUM_PARAMS * sizeof(float);
+    const uint8_t* raw = reinterpret_cast<const uint8_t*>(model_weights);
+    uint32_t crc = ~crc32_update(0xFFFFFFFFUL, raw, total_bytes);
+
+    Serial.print("WEIGHTS_OK,");
+    Serial.print(NUM_PARAMS);
+    Serial.print(",");
+    Serial.println(crc);
+
+    // Wait for PC ready ACK before streaming 32-byte weight chunks
+    if (!wait_for_ack())
+    {
+        return false;
+    }
+
+    size_t offset = 0;
+    while (offset < total_bytes)
+    {
+        size_t chunk_len = total_bytes - offset;
+        if (chunk_len > TX_CHUNK_SIZE)
+        {
+            chunk_len = TX_CHUNK_SIZE;
+        }
+
+        if (!write_exact(raw + offset, chunk_len))
+        {
+            return false;
+        }
+        if (!wait_for_ack())
+        {
+            return false;
+        }
+        offset += chunk_len;
+    }
+    return true;
+}
 
 bool handle_end_epoch(const PacketHeader& header)
 {
@@ -550,14 +527,14 @@ bool handle_end_epoch(const PacketHeader& header)
         return false;
     }
 
-    // Copy updated weights from CppCNN into contiguous BLE buffer
+    // Export updated parameters from CppCNN into contiguous BLE buffer
     get_model_weights(model_weights);
 
     uint32_t samples_trained =
         (header.batch_size > 0) ? header.batch_size : epoch_sample_count;
     epoch_sample_count = 0;
 
-    // Lock weights, compute CRC-32, and stage STATUS_EPOCH_READY for BLE
+    // Non-blocking: locks weights, computes CRC-32, and stages STATUS_EPOCH_READY
     fl_ble_notify_epoch_ready(samples_trained);
 
     Serial.print("EPOCH_READY_BLE,");
@@ -565,102 +542,34 @@ bool handle_end_epoch(const PacketHeader& header)
     return true;
 }
 
-
 // ============================================================
-// 14. Export trained model weights over Serial (kept for debugging)
-// ============================================================
-
-bool handle_get_weights(const PacketHeader& header)
-{
-    if (!model_initialized)
-    {
-        Serial.println("ERROR_NOT_INITIALIZED");
-        return false;
-    }
-
-    if (header.payload_length != 0 ||
-        header.batch_size != 0 ||
-        header.expected_crc != 0)
-    {
-        Serial.println("ERROR_GET_WEIGHTS_HEADER");
-        return false;
-    }
-
-    Serial.write(CHUNK_ACK);
-    get_model_weights(model_weights);
-
-    const uint8_t* data = reinterpret_cast<const uint8_t*>(model_weights);
-    uint32_t crc = crc32_update(0xFFFFFFFFUL, data, sizeof(model_weights));
-    crc ^= 0xFFFFFFFFUL;
-
-    Serial.print("WEIGHTS_OK,");
-    Serial.print(NUM_PARAMS);
-    Serial.print(",");
-    Serial.println(crc);
-
-    uint8_t ack;
-    if (!read_exact(&ack, 1) || ack != CHUNK_ACK)
-    {
-        return false;
-    }
-
-    size_t sent = 0;
-    while (sent < sizeof(model_weights))
-    {
-        size_t remaining = sizeof(model_weights) - sent;
-        size_t chunk_size = remaining < TX_CHUNK_SIZE ? remaining : TX_CHUNK_SIZE;
-
-        if (!write_exact(data + sent, chunk_size))
-        {
-            return false;
-        }
-        if (!read_exact(&ack, 1) || ack != CHUNK_ACK)
-        {
-            return false;
-        }
-        sent += chunk_size;
-    }
-
-    return true;
-}
-
-
-// ============================================================
-// 15. Arduino setup & main loop
+// 6. Setup & Main Loop
 // ============================================================
 
 void setup()
 {
     Serial.begin(115200);
-    while (!Serial)
+    while (!Serial && millis() < 3000)
     {
         delay(10);
     }
 
-    // Start BLE peripheral bound to model_weights (1,148 floats = 4,592 bytes)
     fl_ble_init(DEVICE_NAME, model_weights, NUM_PARAMS);
-
-    Serial.print("ARDUINO_READY,");
-    Serial.println(DEVICE_NAME);
+    Serial.println("ARDUINO_READY");
 }
 
 void loop()
 {
-    // Continuously service BLE radio events
     fl_ble_poll();
 
-    // Apply global averaged weights once BLE FedAvg commit succeeds
+    // Load averaged global weights into CppCNN once BLE download commits
     if (fl_ble_has_new_global_weights())
     {
-        uint32_t saved_batch_id = last_batch_id;
-
         if (!initialize_training(true, model_weights, NUM_PARAMS))
         {
             Serial.println("ERROR_APPLY_GLOBAL_WEIGHTS");
             return;
         }
-
-        last_batch_id = saved_batch_id;
 
         Serial.print("GLOBAL_WEIGHTS_APPLIED,");
         Serial.println(model_weights[0], 6);
@@ -688,12 +597,12 @@ void loop()
             handle_batch(header);
             break;
 
-        case END_EPOCH:
-            handle_end_epoch(header);
-            break;
-
         case GET_WEIGHTS:
             handle_get_weights(header);
+            break;
+
+        case END_EPOCH:
+            handle_end_epoch(header);
             break;
 
         default:
