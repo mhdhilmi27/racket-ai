@@ -108,8 +108,8 @@ static void on_ctrl_written(BLEDevice central, BLECharacteristic characteristic)
 static void on_download_written(BLEDevice central, BLECharacteristic characteristic) {
   const uint8_t* buf = characteristic.value();
   int pkt_len = characteristic.valueLength();
-  Serial.print("DL write pkt_len = ");
-  Serial.println(pkt_len);
+  // Serial.print("DL write pkt_len = ");
+  // Serial.println(pkt_len);
   if (pkt_len < 4) return;
 
   uint16_t chunk_idx = 0, data_len = 0;
