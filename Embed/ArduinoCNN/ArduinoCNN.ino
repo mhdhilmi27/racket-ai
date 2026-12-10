@@ -549,12 +549,6 @@ bool handle_end_epoch(const PacketHeader& header)
         Serial.println("ERROR_END_EPOCH_HEADER");
         return false;
     }
-    // Wait gracefully if fl_ble_PC.py hasn't finished connecting yet
-   while (!BLE.connected())
-    {
-        fl_ble_poll();
-        delay(5);
-    }
 
     // Copy updated weights from CppCNN into contiguous BLE buffer
     get_model_weights(model_weights);
@@ -563,7 +557,7 @@ bool handle_end_epoch(const PacketHeader& header)
         (header.batch_size > 0) ? header.batch_size : epoch_sample_count;
     epoch_sample_count = 0;
 
-    // Lock weights, compute CRC-32, and notify fl_ble_PC.py
+    // Lock weights, compute CRC-32, and stage STATUS_EPOCH_READY for BLE
     fl_ble_notify_epoch_ready(samples_trained);
 
     Serial.print("EPOCH_READY_BLE,");
