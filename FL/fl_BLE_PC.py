@@ -183,6 +183,9 @@ async def main(expected_devices: int, num_epochs: int, save_path: str | None):
             dt = time.perf_counter() - t0
             print(f"  [*] Epoch {epoch} BLE sync finished in {dt:.2f}s")
 
+            # Give Arduinos time to apply global weights and flush GLOBAL_WEIGHTS_APPLIED over Serial
+            await asyncio.sleep(1.0)
+
         if save_path and global_weights is not None:
             np.save(save_path, global_weights)
             print(f"\nSaved final global weights to '{save_path}'.")

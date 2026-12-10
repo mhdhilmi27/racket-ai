@@ -573,6 +573,7 @@ void loop()
 
         Serial.print("GLOBAL_WEIGHTS_APPLIED,");
         Serial.println(model_weights[0], 6);
+        Serial.flush();
     }
 
     if (Serial.available() == 0)
