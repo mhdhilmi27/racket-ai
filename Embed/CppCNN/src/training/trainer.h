@@ -32,11 +32,12 @@ TrainingResult train_batch(
 );
 
 
-// Evaluate one batch without updating parameters
+// Evaluate without updates. Optional output has batch_size * NUM_CLASSES floats.
 TrainingResult evaluate_batch(
     const float* batch_data,
     const uint8_t* batch_labels,
-    uint16_t batch_size
+    uint16_t batch_size,
+    float* output_probabilities = nullptr
 );
 
 

@@ -36,6 +36,7 @@ constexpr uint8_t TRAIN_BATCH = 0x02;
 constexpr uint8_t EVAL_BATCH  = 0x03;
 constexpr uint8_t GET_WEIGHTS = 0x04;
 constexpr uint8_t SAVE_MODEL  = 0x05;
+constexpr uint8_t PREDICT_BATCH = 0x06;
 
 
 static_assert(
@@ -104,6 +105,7 @@ static float batch_data[
 //
 // Shape: (8,)
 static uint8_t batch_labels[MAX_BATCH_SIZE];
+static float batch_probabilities[MAX_BATCH_SIZE * NUM_CLASSES];
 
 
 // ============================================================
@@ -904,7 +906,8 @@ bool handle_batch(
         result = evaluate_batch(
             batch_data,
             batch_labels,
-            B
+            B,
+            header.command == PREDICT_BATCH ? batch_probabilities : nullptr
         );
     }
 
@@ -1021,6 +1024,38 @@ bool handle_batch(
     if (header.command == TRAIN_BATCH)
     {
         model_dirty = true;
+    }
+
+    // Only the explicit prediction command adds per-sample records.
+    // Existing training and evaluation responses remain unchanged.
+    if (header.command == PREDICT_BATCH)
+    {
+        for (uint16_t n = 0; n < B; n++)
+        {
+            const float* probabilities = batch_probabilities + n * NUM_CLASSES;
+            uint8_t prediction = 0;
+            for (int c = 1; c < NUM_CLASSES; c++)
+            {
+                if (probabilities[c] > probabilities[prediction])
+                {
+                    prediction = c;
+                }
+            }
+            Serial.print("PREDICTION,");
+            Serial.print(header.batch_id);
+            Serial.print(",");
+            Serial.print(n);
+            Serial.print(",");
+            Serial.print(batch_labels[n]);
+            Serial.print(",");
+            Serial.print(prediction);
+            for (int c = 0; c < NUM_CLASSES; c++)
+            {
+                Serial.print(",");
+                Serial.print(probabilities[c], 8);
+            }
+            Serial.println();
+        }
     }
 
     return true;
@@ -1650,6 +1685,8 @@ void process_on_device_learning()
 
         case TRAIN_BATCH:
         case EVAL_BATCH:
+
+        case PREDICT_BATCH:
 
             handle_batch(header);
 
