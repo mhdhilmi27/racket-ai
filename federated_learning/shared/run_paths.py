@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-FL_DIR = PROJECT_ROOT / "FL"
+FL_DIR = PROJECT_ROOT / "federated_learning"
 INGESTION_DIR = PROJECT_ROOT / "data" / "ingestion_data"
 RESULTS_DIR = FL_DIR / "training" / "results"
 MODELS_DIR = FL_DIR / "models"

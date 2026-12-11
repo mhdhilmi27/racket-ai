@@ -15,8 +15,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from FL.shared.run_paths import reserve_run, utc_now, write_metadata
-from FL.shared.arduino_client import NUM_PARAMS
+from federated_learning.shared.run_paths import reserve_run, utc_now, write_metadata
+from federated_learning.shared.arduino_client import NUM_PARAMS
 
 # ============================================================
 # BLE GATT Configuration (matches fl_ble.cpp)

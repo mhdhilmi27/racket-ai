@@ -12,7 +12,7 @@ To balance high-throughput dataset streaming with wireless model aggregation on 
 
 ```text
 racket-ai/
-├── FL/
+├── federated_learning/
 │   ├── training/
 │   │   ├── export_data.py              # Export SELECTED_PLAYERS
 │   │   ├── train_arduino_fl.py         # Serial training, --player selects data
@@ -194,12 +194,12 @@ PC Serial Feeders          Board 1 (RacketFL_01)         PC BLE Coordinator     
 
 ### 2. Install PC Dependencies
 ```bash
-python -m pip install -r FL/requirements.txt
+python -m pip install -r federated_learning/requirements.txt
 ```
 
 ### 3. Export Selected Players
 
-Edit `SELECTED_PLAYERS` near the top of `FL/training/export_data.py`. For example:
+Edit `SELECTED_PLAYERS` near the top of `federated_learning/training/export_data.py`. For example:
 
 ```python
 SELECTED_PLAYERS = ["hilmi", "alen"]
@@ -208,7 +208,7 @@ SELECTED_PLAYERS = ["hilmi", "alen"]
 From the repository root, run:
 
 ```bash
-python FL/training/export_data.py --export-only
+python federated_learning/training/export_data.py --export-only
 ```
 
 The exporter creates `data/ingestion_data/hilmi/` and `data/ingestion_data/alen/`.
@@ -237,15 +237,15 @@ Open three terminals on the PC (replace `COM5` / `COM6` with your assigned seria
 
 * **Terminal 1 — Central BLE FedAvg Coordinator (from repo root):**
   ```bash
-  python FL/training/fl_BLE_PC.py --devices 2 --epochs 10 --run-id run_01
+  python federated_learning/training/fl_BLE_PC.py --devices 2 --epochs 10 --run-id run_01
   ```
 * **Terminal 2 — Board 1 Serial Trainer (`RacketFL_01`, Hilmi):**
   ```bash
-  python FL/training/train_arduino_fl.py --port COM5 --client-id 0 --player hilmi --epochs 10 --run-id run_01
+  python federated_learning/training/train_arduino_fl.py --port COM5 --client-id 0 --player hilmi --epochs 10 --run-id run_01
   ```
 * **Terminal 3 — Board 2 Serial Trainer (`RacketFL_02`, Alen):**
   ```bash
-  python FL/training/train_arduino_fl.py --port COM6 --client-id 1 --player alen --epochs 10 --run-id run_01
+  python federated_learning/training/train_arduino_fl.py --port COM6 --client-id 1 --player alen --epochs 10 --run-id run_01
   ```
 
 Use the **same `--run-id` and `--epochs` in all terminals**, and a different
@@ -303,11 +303,11 @@ to replace existing files.
 
 ### Preserved historical outputs
 
-All seven original files from `FL/results/client_0/` were moved without changing
-contents to `FL/training/results/legacy_before_reorganization/client_0/`.
+All seven original files from `FL/results/client_0/` (the folder is now `federated_learning/`) were moved without changing
+contents to `federated_learning/training/results/legacy_before_reorganization/client_0/`.
 `archive_manifest.json` records their original locations, sizes, and SHA-256 hashes.
 The model and normalization were also copied to
-`FL/models/legacy_before_reorganization/client_0/` for future use. The original run
+`federated_learning/models/legacy_before_reorganization/client_0/` for future use. The original run
 date and player were not recorded, so the legacy metadata leaves them unknown.
 
 The inference folder is prepared for later work; this reorganization does not add
@@ -316,10 +316,10 @@ an inference command. Dataset exports remain under `data/ingestion_data/<player>
 ### Checks without Arduino hardware
 
 ```bash
-python -m unittest discover -s FL/tests -v
-python FL/training/train_arduino_fl.py --help
-python FL/training/fl_BLE_PC.py --help
-python FL/training/export_data.py --help
+python -m unittest discover -s federated_learning/tests -v
+python federated_learning/training/train_arduino_fl.py --help
+python federated_learning/training/fl_BLE_PC.py --help
+python federated_learning/training/export_data.py --help
 ```
 
 The trainer/coordinator tests simulate devices; they do not open serial or BLE connections.

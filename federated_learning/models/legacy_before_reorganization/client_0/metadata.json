@@ -1,6 +1,6 @@
 {
   "status": "legacy_import",
-  "source": "FL/training/results/legacy_before_reorganization/client_0",
+  "source": "federated_learning/training/results/legacy_before_reorganization/client_0",
   "player": null,
   "note": "Copied from existing outputs. Original run date and player are unknown; originals retained in archive."
 }
