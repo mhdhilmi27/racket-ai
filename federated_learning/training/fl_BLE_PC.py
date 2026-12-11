@@ -148,7 +148,7 @@ class BoardSession:
         print(f"  -> [{self.name}] Global weights committed (weight[0] = {global_weights[0]:.6f})")
 
 
-async def main(expected_devices, num_epochs, result_dir, model_dir, metadata, save_path=None):
+async def main(expected_devices, num_epochs, result_dir, metadata, save_path=None):
     print(f"Scanning for {expected_devices} '{DEVICE_PREFIX}*' BLE peripherals...")
     found_devices = {}
     while len(found_devices) < expected_devices:
@@ -215,31 +215,30 @@ async def main(expected_devices, num_epochs, result_dir, model_dir, metadata, sa
             await asyncio.sleep(1.0)
 
         if global_weights is not None:
-            np.save(model_dir / "global_weights.npy", global_weights)
-            global_weights.astype("<f4").tofile(model_dir / "global_weights.bin")
+            np.save(result_dir / "global_weights.npy", global_weights)
+            global_weights.astype("<f4").tofile(result_dir / "global_weights.bin")
             if save_path:
                 # Optional extra export cannot replace an existing analysis artifact.
                 with Path(save_path).open("xb") as stream:
                     np.save(stream, global_weights)
-            print(f"\nSaved final global weights to '{model_dir}'.")
+            print(f"\nSaved final global weights to '{result_dir}'.")
 
         print("All Federated Learning BLE rounds complete!")
 
 
 async def run_experiment(args):
-    run_id, result_dir, model_dir = reserve_run(args.run_id, "coordinator")
+    run_id, result_dir = reserve_run(args.run_id, "coordinator")
     metadata = {
         "run_id": run_id, "status": "running", "devices": args.devices, "started_at": utc_now(),
         "epochs": args.epochs, "completed_epochs": 0,
         "normalization": "Use the corresponding client bundle's mean.bin and variance.bin",
-        "results_dir": str(result_dir), "model_dir": str(model_dir),
+        "results_dir": str(result_dir),
     }
     write_metadata(result_dir, metadata)
-    write_metadata(model_dir, metadata)
     print(f"Run: {run_id}\nUse --run-id {run_id} for ALL serial trainers.\nResults: {result_dir}", flush=True)
     started = time.perf_counter()
     try:
-        await main(args.devices, args.epochs, result_dir, model_dir, metadata, args.save)
+        await main(args.devices, args.epochs, result_dir, metadata, args.save)
         metadata["status"] = "completed"
     except BaseException as error:
         metadata["status"] = "interrupted" if isinstance(error, (KeyboardInterrupt, asyncio.CancelledError)) else "failed"
@@ -249,7 +248,6 @@ async def run_experiment(args):
         metadata["elapsed_time_s"] = time.perf_counter() - started
         metadata["finished_at"] = utc_now()
         write_metadata(result_dir, metadata)
-        write_metadata(model_dir, metadata)
         print(f"Total elapsed: {metadata['elapsed_time_s']:.2f} s | Results: {result_dir}")
 
 
