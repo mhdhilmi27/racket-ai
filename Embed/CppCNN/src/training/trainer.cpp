@@ -388,7 +388,8 @@ void reset_optimizer()
 TrainingResult evaluate_batch(
     const float* batch_data,
     const uint8_t* batch_labels,
-    uint16_t batch_size
+    uint16_t batch_size,
+    float* output_probabilities
 )
 {
     TrainingResult result = {};
@@ -445,6 +446,12 @@ TrainingResult evaluate_batch(
         if (!std::isfinite(ce))
         {
             return result;
+        }
+
+        if (output_probabilities != nullptr)
+        {
+            memcpy(output_probabilities + n * NUM_CLASSES,
+                   probabilities, sizeof(probabilities));
         }
 
         ce_sum += ce;
