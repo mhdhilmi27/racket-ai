@@ -168,7 +168,7 @@ def main():
     )
     args = parser.parse_args()
 
-    from data_collection.process_data import IMUDataLoader
+    from data_collector.process_data import IMUDataLoader
 
     print("Selected players:", ", ".join(SELECTED_PLAYERS))
     loader = IMUDataLoader(data_dir=str(DATA_DIR), max_samples=MAX_SAMPLES)
