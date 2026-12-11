@@ -193,7 +193,7 @@ def main(argv=None):
     if len(y_train) == 0:
         parser.error("Selected client shard contains no training samples")
     try:
-        run_id, result_dir, model_dir = reserve_run(args.run_id, f"client_{args.client_id}")
+        run_id, result_dir = reserve_run(args.run_id, f"client_{args.client_id}")
     except (ValueError, FileExistsError) as error:
         parser.error(str(error))
     metadata = {
@@ -206,15 +206,13 @@ def main(argv=None):
         "class_names": ["forehand", "backhand", "overhead", "idle"],
         "input_shape": [WINDOW_SIZE, INPUT_CHANNELS], "num_parameters": NUM_PARAMS,
         "weight_dtype": "little-endian float32", "results_dir": str(result_dir),
-        "model_dir": str(model_dir),
     }
     write_metadata(result_dir, metadata)
-    write_metadata(model_dir, metadata)
     # Keep the exact initialization and normalization even if training is interrupted.
-    initial_weights.astype("<f4").tofile(model_dir / "initial_weights.bin")
-    mean.astype("<f4").tofile(model_dir / "mean.bin")
-    variance.astype("<f4").tofile(model_dir / "variance.bin")
-    print(f"Run: {run_id}\nDataset: {data_dir}\nResults: {result_dir}\nModel: {model_dir}", flush=True)
+    initial_weights.astype("<f4").tofile(result_dir / "initial_weights.bin")
+    mean.astype("<f4").tofile(result_dir / "mean.bin")
+    variance.astype("<f4").tofile(result_dir / "variance.bin")
+    print(f"Run: {run_id}\nDataset: {data_dir}\nResults: {result_dir}", flush=True)
     print(
         f"\n[Client {args.client_id}] "
         f"Local train samples: {len(y_train)} | Val: {len(y_val)} | Test: {len(y_test)}"
@@ -287,7 +285,7 @@ def main(argv=None):
         pd.DataFrame([test_metrics]).to_csv(result_dir / "arduino_test_results.csv", index=False)
 
         final_weights = device.get_weights()
-        final_weights.astype("<f4").tofile(model_dir / "global_weights.bin")
+        final_weights.astype("<f4").tofile(result_dir / "global_weights.bin")
         metadata["status"] = "completed"
         metadata["test_metrics"] = test_metrics
 
@@ -304,7 +302,6 @@ def main(argv=None):
         metadata["elapsed_time_s"] = time.perf_counter() - started
         metadata["finished_at"] = utc_now()
         write_metadata(result_dir, metadata)
-        write_metadata(model_dir, metadata)
         if device is not None:
             device.close()
         print(f"Total elapsed: {metadata['elapsed_time_s']:.2f} s | Results: {result_dir}")
