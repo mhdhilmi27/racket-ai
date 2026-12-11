@@ -1,0 +1,22 @@
+{
+  "run_id": "alen_hilmi_50_epochs",
+  "status": "completed",
+  "devices": 2,
+  "started_at": "2026-12-11T19:31:33.830920+00:00",
+  "epochs": 50,
+  "completed_epochs": 50,
+  "normalization": "Use the corresponding client bundle's mean.bin and variance.bin",
+  "results_dir": "/Users/hilmi/local/racket-ai/federated_learning/training/results/alen_hilmi_50_epochs/coordinator",
+  "boards": [
+    {
+      "name": "RacketFL_01",
+      "address": "80ECCB02-07FF-9B68-9F02-A2C5DEE4F12A"
+    },
+    {
+      "name": "RacketFL_02",
+      "address": "270C025D-8339-0A3C-EEA7-B65B2BA63BCE"
+    }
+  ],
+  "elapsed_time_s": 3983.872705916874,
+  "finished_at": "2026-12-11T20:37:57.700733+00:00"
+}

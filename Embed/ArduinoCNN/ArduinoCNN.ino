@@ -13,7 +13,7 @@
 // ============================================================
 
 // Change to "RacketFL_02" when flashing the second Arduino
-constexpr const char* DEVICE_NAME = "RacketFL_02";
+constexpr const char* DEVICE_NAME = "RacketFL_01";
 
 constexpr int MAX_BATCH_SIZE = BATCH_SIZE;
 constexpr float NORM_EPSILON = 1e-8f;
