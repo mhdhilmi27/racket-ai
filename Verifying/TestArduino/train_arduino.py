@@ -963,14 +963,12 @@ def main():
             expected_step
         )
 
-        print(
-            f"Total training time: "
-            f"{training_time / 60:.2f} minutes"
-        )
+        hours, remainder = divmod(round(total_time), 3600)
+        minutes, seconds = divmod(remainder, 60)
 
         print(
-            f"Total experiment time: "
-            f"{total_time / 60:.2f} minutes"
+            f"Total elapsed time: "
+            f"{hours:02d}h {minutes:02d}m {seconds:02d}s"
         )
 
         print(

@@ -1,0 +1,735 @@
+{
+  "num_samples": 51,
+  "num_batches": 7,
+  "ce_loss": 0.016923044901960786,
+  "reg_loss": 0.047901450000000005,
+  "total_loss": 0.06482449803921568,
+  "accuracy": 1.0,
+  "compute_time_ms": 696.671,
+  "elapsed_seconds": 22.441957916133106,
+  "weights_unchanged": true,
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "predictions": [
+    {
+      "sample": 1,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00264038,
+        0.00186,
+        0.00152505,
+        0.99397463
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.397463
+    },
+    {
+      "sample": 2,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        1.016e-05,
+        0.9999398,
+        3.145e-05,
+        1.865e-05
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.99398000000001
+    },
+    {
+      "sample": 3,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        5.59e-06,
+        0.99996305,
+        3.025e-05,
+        1.03e-06
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.99630499999999
+    },
+    {
+      "sample": 4,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        3.24e-05,
+        9.4e-07,
+        0.99996662,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.996662
+    },
+    {
+      "sample": 5,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        0.00014231,
+        0.99880064,
+        0.00091834,
+        0.00013869
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.880064
+    },
+    {
+      "sample": 6,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00045831,
+        0.00019072,
+        0.00016683,
+        0.99918407
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.918407
+    },
+    {
+      "sample": 7,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99993837,
+        2.89e-06,
+        5.152e-05,
+        7.21e-06
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.993837
+    },
+    {
+      "sample": 8,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00031332,
+        1.265e-05,
+        0.99967408,
+        1e-08
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.967408
+    },
+    {
+      "sample": 9,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        2.386e-05,
+        0.99985707,
+        0.00010321,
+        1.58e-05
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.985707
+    },
+    {
+      "sample": 10,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99933821,
+        0.00020206,
+        0.00044425,
+        1.553e-05
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.933821
+    },
+    {
+      "sample": 11,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        6.25e-06,
+        0.99992478,
+        5.454e-05,
+        1.443e-05
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.99247799999999
+    },
+    {
+      "sample": 12,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        5.871e-05,
+        0.99974614,
+        9.513e-05,
+        0.00010004
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.97461399999999
+    },
+    {
+      "sample": 13,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        2.758e-05,
+        0.99887067,
+        6.566e-05,
+        0.00103608
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.887067
+    },
+    {
+      "sample": 14,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        9.681e-05,
+        3.56e-06,
+        1.44e-06,
+        0.9998982
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.98982
+    },
+    {
+      "sample": 15,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.39193228,
+        0.04382828,
+        0.08315826,
+        0.48108119
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 48.108119
+    },
+    {
+      "sample": 16,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.0003397,
+        4.257e-05,
+        7.449e-05,
+        0.99954331
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.954331
+    },
+    {
+      "sample": 17,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99988878,
+        8.54e-06,
+        0.0001016,
+        1.08e-06
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.988878
+    },
+    {
+      "sample": 18,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99960345,
+        9.271e-05,
+        0.00030357,
+        2.6e-07
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.96034499999999
+    },
+    {
+      "sample": 19,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00209399,
+        0.00123686,
+        0.00109452,
+        0.99557459
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.55745900000001
+    },
+    {
+      "sample": 20,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99927431,
+        0.00011576,
+        0.00058196,
+        2.805e-05
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.927431
+    },
+    {
+      "sample": 21,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00079691,
+        1.951e-05,
+        0.9991836,
+        1e-08
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.91835999999999
+    },
+    {
+      "sample": 22,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99992454,
+        2.68e-06,
+        7.213e-05,
+        7.4e-07
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.992454
+    },
+    {
+      "sample": 23,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        1.3e-07,
+        1e-08,
+        1e-08,
+        0.99999988
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.999988
+    },
+    {
+      "sample": 24,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        8.76e-06,
+        1.54e-06,
+        1.47e-06,
+        0.9999882
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.99882
+    },
+    {
+      "sample": 25,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99983943,
+        1.12e-06,
+        7.034e-05,
+        8.917e-05
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.983943
+    },
+    {
+      "sample": 26,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.9999876,
+        6e-08,
+        7.83e-06,
+        4.56e-06
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.99876
+    },
+    {
+      "sample": 27,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00028206,
+        4.333e-05,
+        2.843e-05,
+        0.99964619
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.964619
+    },
+    {
+      "sample": 28,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00019369,
+        9.02e-06,
+        0.99979728,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.979728
+    },
+    {
+      "sample": 29,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00023064,
+        3.826e-05,
+        0.99973029,
+        8.9e-07
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.973029
+    },
+    {
+      "sample": 30,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.0001225,
+        9.68e-06,
+        0.9998678,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.98678
+    },
+    {
+      "sample": 31,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00014376,
+        8.35e-06,
+        0.99984789,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.98478899999999
+    },
+    {
+      "sample": 32,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99982423,
+        1.328e-05,
+        0.0001619,
+        7.7e-07
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.982423
+    },
+    {
+      "sample": 33,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00057324,
+        0.00016709,
+        0.9992581,
+        1.59e-06
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.92581
+    },
+    {
+      "sample": 34,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        0.00199777,
+        0.98792368,
+        0.00108838,
+        0.00899021
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 98.792368
+    },
+    {
+      "sample": 35,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00400369,
+        0.00260075,
+        0.00211609,
+        0.99127942
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.127942
+    },
+    {
+      "sample": 36,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99979681,
+        9.02e-06,
+        0.00016572,
+        2.846e-05
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.979681
+    },
+    {
+      "sample": 37,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00025584,
+        7.81e-06,
+        0.99973637,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.97363700000001
+    },
+    {
+      "sample": 38,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        0.00010601,
+        0.99914873,
+        0.0001852,
+        0.00056004
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.914873
+    },
+    {
+      "sample": 39,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        0.00011211,
+        5.941e-05,
+        2.957e-05,
+        0.99979895
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.979895
+    },
+    {
+      "sample": 40,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        5.042e-05,
+        9.85e-06,
+        9.73e-06,
+        0.99993002
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.993002
+    },
+    {
+      "sample": 41,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99982673,
+        2.73e-06,
+        0.00016833,
+        2.29e-06
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.982673
+    },
+    {
+      "sample": 42,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.91809016,
+        0.00905971,
+        0.07208136,
+        0.0007687
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 91.809016
+    },
+    {
+      "sample": 43,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00015606,
+        0.00027797,
+        0.9995659,
+        9e-08
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.95659
+    },
+    {
+      "sample": 44,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        0.00022598,
+        0.99879801,
+        6.817e-05,
+        0.00090774
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.879801
+    },
+    {
+      "sample": 45,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99976212,
+        1.488e-05,
+        0.00020478,
+        1.822e-05
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.976212
+    },
+    {
+      "sample": 46,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00029789,
+        5.03e-06,
+        0.99969709,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.969709
+    },
+    {
+      "sample": 47,
+      "actual_id": 0,
+      "predicted_id": 0,
+      "probabilities": [
+        0.99986756,
+        1.97e-06,
+        0.0001286,
+        1.84e-06
+      ],
+      "actual_class": "forehand",
+      "predicted_class": "forehand",
+      "predicted_probability_percent": 99.986756
+    },
+    {
+      "sample": 48,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00053436,
+        2.112e-05,
+        0.99944454,
+        0.0
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.94445400000001
+    },
+    {
+      "sample": 49,
+      "actual_id": 2,
+      "predicted_id": 2,
+      "probabilities": [
+        0.00010065,
+        2.02e-05,
+        0.99987912,
+        1e-08
+      ],
+      "actual_class": "overhead",
+      "predicted_class": "overhead",
+      "predicted_probability_percent": 99.987912
+    },
+    {
+      "sample": 50,
+      "actual_id": 3,
+      "predicted_id": 3,
+      "probabilities": [
+        1.51e-06,
+        6.1e-07,
+        6e-08,
+        0.99999785
+      ],
+      "actual_class": "idle",
+      "predicted_class": "idle",
+      "predicted_probability_percent": 99.999785
+    },
+    {
+      "sample": 51,
+      "actual_id": 1,
+      "predicted_id": 1,
+      "probabilities": [
+        7.78e-06,
+        0.99993932,
+        3.103e-05,
+        2.194e-05
+      ],
+      "actual_class": "backhand",
+      "predicted_class": "backhand",
+      "predicted_probability_percent": 99.993932
+    }
+  ],
+  "model_dir": "/Users/hilmi/local/racket-ai/Verifying/TestArduino/results",
+  "data_dir": "/Users/hilmi/local/racket-ai/Verifying/TestC/test_data"
+}
