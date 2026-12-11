@@ -21,7 +21,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 
 sys.path.insert(0, str(ROOT_DIR))
 
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 from model_training.cnn_model import build_cnn
 
 

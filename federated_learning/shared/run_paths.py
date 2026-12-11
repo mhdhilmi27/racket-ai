@@ -10,7 +10,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FL_DIR = PROJECT_ROOT / "federated_learning"
 INGESTION_DIR = PROJECT_ROOT / "data" / "ingestion_data"
 RESULTS_DIR = FL_DIR / "training" / "results"
-MODELS_DIR = FL_DIR / "models"
 
 
 def utc_now():
@@ -38,12 +37,10 @@ def reserve_run(run_id, participant):
     run_id = folder_name(run_id or datetime.now(timezone.utc).strftime("run_%Y%m%d_%H%M%S_%fZ"))
     participant = folder_name(participant)
     result_dir = RESULTS_DIR / run_id / participant
-    model_dir = MODELS_DIR / run_id / participant
-    if result_dir.exists() or model_dir.exists():
+    if result_dir.exists():
         raise ValueError(f"Outputs already exist for {run_id}/{participant}; choose a new --run-id. Existing files are preserved.")
     result_dir.mkdir(parents=True, exist_ok=False)
-    model_dir.mkdir(parents=True, exist_ok=False)
-    return run_id, result_dir, model_dir
+    return run_id, result_dir
 
 
 def write_metadata(directory, metadata):

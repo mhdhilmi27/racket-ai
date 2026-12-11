@@ -5,7 +5,7 @@ import numpy as np
 
 from sklearn.model_selection import train_test_split
 import matplotlib.pyplot as plt
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 from sklearn.metrics import (
     classification_report,
     confusion_matrix,

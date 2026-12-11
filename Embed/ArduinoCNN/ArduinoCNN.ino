@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include <ArduinoBLE.h>
-#include "CppCNN.h"
+#include <CppCNN.h>
 
 #include <math.h>
 #include <stdint.h>
@@ -32,7 +32,8 @@ enum SerialCommand : uint8_t
     TRAIN_BATCH = 0x02,
     EVAL_BATCH  = 0x03,
     GET_WEIGHTS = 0x04,
-    END_EPOCH   = 0x05
+    END_EPOCH   = 0x05,
+    PREDICT     = 0x06   // Like EVAL_BATCH, but also returns per-sample probabilities
 };
 
 struct PacketHeader
@@ -61,6 +62,8 @@ static float norm_inv_std[INPUT_CHANNELS];
 // Mini-batch buffer in SRAM: (8, 1200) = 38,400 bytes
 static float batch_data[MAX_BATCH_SIZE * INPUT_SIZE];
 static uint8_t batch_labels[MAX_BATCH_SIZE];
+// Softmax output per sample for PREDICT: (8, 4) = 128 bytes
+static float batch_probabilities[MAX_BATCH_SIZE * NUM_CLASSES];
 
 static bool model_initialized = false;
 static uint32_t last_batch_id = 0;
@@ -406,9 +409,11 @@ bool handle_batch(const PacketHeader& header)
     uint32_t norm_time_us = micros() - norm_start;
 
     uint32_t compute_start = micros();
+    const bool is_predict = (header.command == PREDICT);
     auto result = (header.command == TRAIN_BATCH)
                       ? train_batch(batch_data, batch_labels, B)
-                      : evaluate_batch(batch_data, batch_labels, B);
+                      : evaluate_batch(batch_data, batch_labels, B,
+                                       is_predict ? batch_probabilities : nullptr);
     uint32_t compute_time_us = micros() - compute_start;
 
     fl_ble_poll();
@@ -429,7 +434,7 @@ bool handle_batch(const PacketHeader& header)
         epoch_sample_count += B;
     }
 
-    Serial.print("BATCH_OK,");
+    Serial.print(is_predict ? "PREDICT_OK," : "BATCH_OK,");
     Serial.print(header.batch_id);
     Serial.print(",");
     Serial.print(B);
@@ -450,7 +455,18 @@ bool handle_batch(const PacketHeader& header)
     Serial.print(",");
     Serial.print(result.accuracy, 6);
     Serial.print(",");
-    Serial.println(get_optimizer_step());
+    Serial.print(get_optimizer_step());
+
+    // PREDICT: append B x NUM_CLASSES probabilities, sample by sample
+    if (is_predict)
+    {
+        for (int i = 0; i < B * NUM_CLASSES; i++)
+        {
+            Serial.print(",");
+            Serial.print(batch_probabilities[i], 6);
+        }
+    }
+    Serial.println();
     return true;
 }
 
@@ -595,6 +611,7 @@ void loop()
 
         case TRAIN_BATCH:
         case EVAL_BATCH:
+        case PREDICT:
             handle_batch(header);
             break;
 

@@ -19,7 +19,7 @@ PROJECT_ROOT = CNN_DIR.parent.parent
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 from model_builder import build_model
 
 

@@ -117,7 +117,7 @@ A fresh local optimizer is initialized at the beginning of each round.
 The experiment uses the existing `IMUDataLoader`:
 
 ```python
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 ```
 
 Raw IMU recordings are loaded from:
@@ -679,7 +679,7 @@ RacketAI/
 ├── data/
 │   ├── raw/
 │   └── processed/
-├── data_collection/
+├── data_collector/
 │   └── process_data.py
 ├── model_training/
 │   ├── cnn_model.py

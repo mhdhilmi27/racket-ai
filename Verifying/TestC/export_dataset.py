@@ -25,7 +25,7 @@ PYTHON_CNN_DIR = VERIFYING_DIR / "PythonCNN"
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PYTHON_CNN_DIR))
 
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 from Verifying.PythonCNN.model_builder import build_model
 
 

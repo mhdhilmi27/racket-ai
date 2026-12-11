@@ -17,15 +17,14 @@ racket-ai/
 │   │   ├── export_data.py              # Export SELECTED_PLAYERS
 │   │   ├── train_arduino_fl.py         # Serial training, --player selects data
 │   │   ├── fl_BLE_PC.py                # BLE FedAvg coordinator
-│   │   └── results/<run_id>/           # Client CSVs, coordinator round weights
+│   │   └── results/<run_id>/           # Everything from one run: logs, scores AND trained model
+│   │       ├── coordinator/            # Round weights + final global_weights.bin/.npy
+│   │       └── client_<id>/            # CSV logs + global weights + player's mean/variance
 │   ├── inference/                     # Reserved for the future inference workflow
 │   │   └── results/
 │   ├── shared/
 │   │   ├── arduino_client.py           # USB Serial protocol
 │   │   └── run_paths.py                # Paths, run folders, provenance helpers
-│   ├── models/<run_id>/
-│   │   ├── coordinator/               # Final global_weights.bin and .npy
-│   │   └── client_<id>/                # Global weights + player's mean/variance
 │   ├── tests/
 │   └── requirements.txt
 ├── data/
@@ -278,17 +277,26 @@ files; they do not change the BLE protocol or isolate simultaneous experiments.
 
 For a completed run:
 
-- `training/results/<run_id>/client_<id>/`: initial validation, per-batch history,
-  per-epoch history, final test CSVs, and `metadata.json`.
-- `training/results/<run_id>/coordinator/`: each round's aggregated weights as
-  `global_weights_round_0001.npy`, etc., aggregation timing/sample counts, and metadata.
-  A round weight file is saved before broadcast; `completed_epochs` records successful
-  broadcasts, so a failed run may contain one uncommitted aggregate.
-- `models/<run_id>/coordinator/`: final `global_weights.bin` (little-endian float32),
-  `global_weights.npy`, and metadata.
-- `models/<run_id>/client_<id>/`: final `global_weights.bin` retrieved from the Arduino,
-  `initial_weights.bin`, `mean.bin`, `variance.bin`, and metadata. Final global weights
-  are written after final testing completes; check metadata for `status: completed`.
+Logs, scores and the trained model of one participant are all kept in one folder:
+
+- `training/results/<run_id>/client_<id>/`:
+  - logs: `arduino_initial_results.csv`, `arduino_batch_history.csv`,
+    `arduino_history.csv`, `arduino_test_results.csv`
+  - model: final `global_weights.bin` retrieved from the Arduino (little-endian float32),
+    `initial_weights.bin`, and that player's `mean.bin` and `variance.bin`
+  - `metadata.json`
+  Final global weights are written after final testing completes; check metadata for
+  `status: completed`.
+- `training/results/<run_id>/coordinator/`:
+  - logs: each round's aggregated weights as `global_weights_round_0001.npy`, etc., and
+    `aggregation_history.csv` (timing/sample counts). A round weight file is saved before
+    broadcast; `completed_epochs` records successful broadcasts, so a failed run may
+    contain one uncommitted aggregate.
+  - model: final `global_weights.bin` (little-endian float32) and `global_weights.npy`
+  - `metadata.json`
+
+To deploy or run inference, only `global_weights.bin`, `mean.bin` and `variance.bin`
+of a client folder are needed; the CSV logs stay on the PC.
 
 Client metadata records the player, dataset path and SHA-256 hashes, seed, sample
 counts, epochs, serial port, class order, and elapsed time. It preserves which input
@@ -306,9 +314,9 @@ to replace existing files.
 All seven original files from `FL/results/client_0/` (the folder is now `federated_learning/`) were moved without changing
 contents to `federated_learning/training/results/legacy_before_reorganization/client_0/`.
 `archive_manifest.json` records their original locations, sizes, and SHA-256 hashes.
-The model and normalization were also copied to
-`federated_learning/models/legacy_before_reorganization/client_0/` for future use. The original run
-date and player were not recorded, so the legacy metadata leaves them unknown.
+In this legacy folder the trained model is named `arduino_trained_weights.bin`
+(newer runs use `global_weights.bin`). The original run date and player were not
+recorded, so they remain unknown.
 
 The inference folder is prepared for later work; this reorganization does not add
 an inference command. Dataset exports remain under `data/ingestion_data/<player>/`.

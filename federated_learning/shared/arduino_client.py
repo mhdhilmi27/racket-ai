@@ -18,6 +18,7 @@ TRAIN_BATCH = 0x02
 EVAL_BATCH = 0x03
 GET_WEIGHTS = 0x04
 END_EPOCH = 0x05
+PREDICT = 0x06
 
 WINDOW_SIZE = 200
 INPUT_CHANNELS = 6
@@ -228,7 +229,7 @@ class ArduinoClient:
         assert X_batch.shape == (B, WINDOW_SIZE, INPUT_CHANNELS)
         assert np.all(np.isfinite(X_batch))
         assert np.all(y_batch < NUM_CLASSES)
-        assert command in (TRAIN_BATCH, EVAL_BATCH)
+        assert command in (TRAIN_BATCH, EVAL_BATCH, PREDICT)
 
         self.batch_id += 1
         sections = [X_batch.tobytes(), y_batch.tobytes()]
@@ -245,7 +246,11 @@ class ArduinoClient:
         elapsed = time.perf_counter() - start_time
 
         fields = response.split(",")
-        if len(fields) != 12 or fields[0] != "BATCH_OK":
+        # PREDICT appends B x NUM_CLASSES probabilities after the 12 standard fields
+        expected_tag, expected_len = (
+            ("PREDICT_OK", 12 + B * NUM_CLASSES) if command == PREDICT else ("BATCH_OK", 12)
+        )
+        if len(fields) != expected_len or fields[0] != expected_tag:
             raise RuntimeError(response)
         if int(fields[1]) != self.batch_id:
             raise RuntimeError("Incorrect batch ID")
@@ -272,6 +277,12 @@ class ArduinoClient:
             if not np.isfinite(result[key]):
                 raise RuntimeError(f"Invalid metric: {key}")
 
+        if command == PREDICT:
+            probabilities = np.array(fields[12:], dtype=np.float32).reshape(B, NUM_CLASSES)
+            if not np.all(np.isfinite(probabilities)):
+                raise RuntimeError("Invalid probabilities")
+            result["probabilities"] = probabilities
+
         return result
 
     # ========================================================
@@ -283,6 +294,10 @@ class ArduinoClient:
 
     def evaluate_batch(self, X_batch, y_batch):
         return self.send_batch(X_batch, y_batch, command=EVAL_BATCH)
+
+    def predict_batch(self, X_batch, y_batch):
+        """Evaluate without training; result["probabilities"] has shape (B, NUM_CLASSES)."""
+        return self.send_batch(X_batch, y_batch, command=PREDICT)
 
     # ========================================================
     # 9. Retrieve trained model parameters over USB Serial
