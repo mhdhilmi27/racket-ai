@@ -10,7 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from FL.shared.arduino_client import (
+from federated_learning.shared.arduino_client import (
     ArduinoClient,
     MAX_BATCH_SIZE as BATCH_SIZE,
     INPUT_CHANNELS,
@@ -20,7 +20,7 @@ from FL.shared.arduino_client import (
 )
 
 
-from FL.shared.run_paths import dataset_hashes, reserve_run, resolve_data_dir, utc_now, write_metadata
+from federated_learning.shared.run_paths import dataset_hashes, reserve_run, resolve_data_dir, utc_now, write_metadata
 
 
 def load_dataset(data_dir: Path, name: str):
