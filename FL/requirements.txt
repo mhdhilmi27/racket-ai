@@ -1,0 +1,7 @@
+# PC training, BLE coordination, and dataset export dependencies.
+numpy
+pandas
+pyserial
+bleak
+scikit-learn
+matplotlib

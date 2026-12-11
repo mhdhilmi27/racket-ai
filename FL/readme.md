@@ -12,7 +12,25 @@ To balance high-throughput dataset streaming with wireless model aggregation on 
 
 ```text
 racket-ai/
-├── fl_ble_PC.py                        # Central asynchronous BLE FedAvg coordinator (bleak)
+├── FL/
+│   ├── training/
+│   │   ├── export_data.py              # Export SELECTED_PLAYERS
+│   │   ├── train_arduino_fl.py         # Serial training, --player selects data
+│   │   ├── fl_BLE_PC.py                # BLE FedAvg coordinator
+│   │   └── results/<run_id>/           # Client CSVs, coordinator round weights
+│   ├── inference/                     # Reserved for the future inference workflow
+│   │   └── results/
+│   ├── shared/
+│   │   ├── arduino_client.py           # USB Serial protocol
+│   │   └── run_paths.py                # Paths, run folders, provenance helpers
+│   ├── models/<run_id>/
+│   │   ├── coordinator/               # Final global_weights.bin and .npy
+│   │   └── client_<id>/                # Global weights + player's mean/variance
+│   ├── tests/
+│   └── requirements.txt
+├── data/
+│   ├── raw/                           # Original player CSV recordings
+│   └── ingestion_data/<player>/       # Player-specific exported datasets
 ├── Embed/
 │   ├── ArduinoCNN/
 │   │   ├── ArduinoCNN.ino              # On-device training loop + Serial/BLE bridge
@@ -21,12 +39,7 @@ racket-ai/
 │   └── CppCNN/                         # C++ 1D CNN forward/backward engine & Adam optimizer
 │       └── src/
 │           └── model_config.h          # Model dimensions (200x6 input, 4 classes, 1,148 params)
-└── Verifying/
-    ├── TestArduino/
-    │   ├── train_arduino_fl.py         # Per-board Serial data feeder, evaluator & CSV logger
-    │   └── arduino_client.py           # Framed Serial client (19B header + 512B ACK chunks)
-    └── TestC/
-        └── test_data/                  # Pre-exported little-endian .bin tensors & init weights
+└── Verifying/                         # Separate Python/C++ verification experiments
 ```
 
 ### Model & Payload Dimensions (`model_config.h`)
@@ -39,7 +52,7 @@ racket-ai/
 | **Total Model Payload** | **Contiguous `model_weights[]`** | **1,148** | **4,592** |
 
 * **Input Window:** `200` samples $\times$ `6` IMU channels (`ax, ay, az, gx, gy, gz`) = `1,200` floats (`4,800` bytes/sample).
-* **Output Classes (`4`):** `backhand` (`0`), `forehand` (`1`), `overhead` (`2`), `idle` (`3`).
+* **Exported Classes (`4`):** `forehand` (`0`), `backhand` (`1`), `overhead` (`2`), `idle` (`3`), matching `IMUDataLoader`.
 * **BLE Chunking:** `4,592` bytes $\div$ `192` data bytes/packet = **24 chunks** (`23` chunks of `192` B + `1` final chunk of `176` B).
 
 ---
@@ -173,7 +186,7 @@ PC Serial Feeders          Board 1 (RacketFL_01)         PC BLE Coordinator     
 ## 6. Setup & Running Instructions
 
 ### 1. Flash Arduino Firmware
-1. Copy `fl_ble.h` and `fl_ble.cpp` into `Embed/ArduinoCNN/` alongside `ArduinoCNN.ino`.
+1. The firmware and its `fl_ble.h` / `fl_ble.cpp` dependencies are in `Embed/ArduinoCNN/`.
 2. Set a unique BLE device name in `ArduinoCNN.ino` before flashing each board:
    * **Board 1:** `fl_ble_init("RacketFL_01", model_weights, NUM_PARAMS);`
    * **Board 2:** `fl_ble_init("RacketFL_02", model_weights, NUM_PARAMS);`
@@ -181,28 +194,135 @@ PC Serial Feeders          Board 1 (RacketFL_01)         PC BLE Coordinator     
 
 ### 2. Install PC Dependencies
 ```bash
-pip install bleak pyserial numpy
+python -m pip install -r FL/requirements.txt
 ```
 
-### 3. Launch the Three Coordinated Processes
+### 3. Export Selected Players
+
+Edit `SELECTED_PLAYERS` near the top of `FL/training/export_data.py`. For example:
+
+```python
+SELECTED_PLAYERS = ["hilmi", "alen"]
+```
+
+From the repository root, run:
+
+```bash
+python FL/training/export_data.py --export-only
+```
+
+The exporter creates `data/ingestion_data/hilmi/` and `data/ingestion_data/alen/`.
+It loads the raw recordings using the existing preprocessing code, then exports
+only the selected players. Each player gets a stratified 60/20/20 train/validation/test
+split and these files, using the same binary formats as the TestC exporter:
+
+* `X_train_raw.bin`, `X_val_raw.bin`, `X_test_raw.bin`: raw windows for Arduino.
+* `X_train.bin`, `X_val.bin`, `X_test.bin`: normalized windows for Python/C++ checks.
+* `y_train.bin`, `y_val.bin`, `y_test.bin`: class labels.
+* `mean.bin`, `std.bin`, `variance.bin`: statistics from that player's training split.
+* `initial_weights.bin`: identical initial model weights for every player.
+* `dataset_info.txt`: six lines containing split sizes and model input dimensions.
+
+Rerunning overwrites these files in each selected player's folder. Other player
+folders and unrelated files are left untouched. Without `--export-only`, the script
+also runs the Python reference training for each player and writes
+`python_history.npz` and `python_trained_weights.bin`. An export-only run does not
+refresh existing Python reference results.
+
+The original `Verifying/TestC/export_dataset.py` remains available for the older
+verification workflow. FL selects an exported player with `--player NAME`; `--data-dir PATH` is an alternative for a custom dataset.
+
+### 4. Launch the Three Coordinated Processes
 Open three terminals on the PC (replace `COM5` / `COM6` with your assigned serial ports):
 
 * **Terminal 1 — Central BLE FedAvg Coordinator (from repo root):**
   ```bash
-  python fl_ble_PC.py --devices 2 --epochs 10
+  python FL/training/fl_BLE_PC.py --devices 2 --epochs 10 --run-id run_01
   ```
-* **Terminal 2 — Board 1 Serial Trainer (`RacketFL_01`, Shard 0):**
+* **Terminal 2 — Board 1 Serial Trainer (`RacketFL_01`, Hilmi):**
   ```bash
-  cd Verifying/TestArduino
-  python train_arduino_fl.py --port COM5 --client-id 0 --num-clients 2 --epochs 10
+  python FL/training/train_arduino_fl.py --port COM5 --client-id 0 --player hilmi --epochs 10 --run-id run_01
   ```
-* **Terminal 3 — Board 2 Serial Trainer (`RacketFL_02`, Shard 1):**
+* **Terminal 3 — Board 2 Serial Trainer (`RacketFL_02`, Alen):**
   ```bash
-  cd Verifying/TestArduino
-  python train_arduino_fl.py --port COM6 --client-id 1 --num-clients 2 --epochs 10
+  python FL/training/train_arduino_fl.py --port COM6 --client-id 1 --player alen --epochs 10 --run-id run_01
   ```
 
-*(For single-board verification, pass `--devices 1` to `fl_ble_PC.py` and `--client-id 0 --num-clients 1` to `train_arduino_fl.py`.)*
+Use the **same `--run-id` and `--epochs` in all terminals**, and a different
+`--client-id` for each board. Export each selected player before launching training.
+On macOS, replace `COM5` / `COM6` with the actual `/dev/cu.usbmodem...` ports.
+
+`--player hilmi` resolves to `data/ingestion_data/hilmi/` relative to the repository,
+regardless of your working directory. It uses that player's entire training split.
+Validation and test splits stay separate. `--player` and `--data-dir` cannot be combined.
+The old TestC dataset is no longer silently selected by default.
+
+`--num-clients` now defaults to **1** (no additional dataset slicing). It is only
+needed to split a single shared dataset: set it to the shard count and use client
+IDs from 0 to count minus 1. The coordinator's `--devices` sets the number of BLE boards.
+
+For single-board FL, use `--devices 1` on the coordinator and launch one trainer.
+
+### Run naming and saved outputs
+
+`run_01` above is a name you choose for one complete experiment, including all
+rounds. For another experiment use `run_02` or another new name. Reusing an existing
+run/client combination is rejected before connecting to hardware; old results are
+never overwritten. An interrupted run is retained too; start again with a new name.
+
+If you omit `--run-id` on the coordinator, it creates and prints a unique UTC timestamp
+name, such as `run_20261211_143000_123456Z`. Copy that name into **every** trainer's
+`--run-id`. Omitting the option on a trainer creates an independent timestamp folder;
+it does not automatically discover the coordinator's run. Run IDs group PC output
+files; they do not change the BLE protocol or isolate simultaneous experiments.
+
+For a completed run:
+
+- `training/results/<run_id>/client_<id>/`: initial validation, per-batch history,
+  per-epoch history, final test CSVs, and `metadata.json`.
+- `training/results/<run_id>/coordinator/`: each round's aggregated weights as
+  `global_weights_round_0001.npy`, etc., aggregation timing/sample counts, and metadata.
+  A round weight file is saved before broadcast; `completed_epochs` records successful
+  broadcasts, so a failed run may contain one uncommitted aggregate.
+- `models/<run_id>/coordinator/`: final `global_weights.bin` (little-endian float32),
+  `global_weights.npy`, and metadata.
+- `models/<run_id>/client_<id>/`: final `global_weights.bin` retrieved from the Arduino,
+  `initial_weights.bin`, `mean.bin`, `variance.bin`, and metadata. Final global weights
+  are written after final testing completes; check metadata for `status: completed`.
+
+Client metadata records the player, dataset path and SHA-256 hashes, seed, sample
+counts, epochs, serial port, class order, and elapsed time. It preserves which input
+files were used even if ingestion files are later regenerated; hashes identify the
+input version but do not store a copy of the complete dataset.
+
+Each client keeps its **own player's normalization statistics**. The coordinator
+averages model weights only. For future inference, use the appropriate client's
+normalization with the global weights; there is no invented shared mean/variance.
+The coordinator's optional `--save PATH` makes an additional `.npy` copy and refuses
+to replace existing files.
+
+### Preserved historical outputs
+
+All seven original files from `FL/results/client_0/` were moved without changing
+contents to `FL/training/results/legacy_before_reorganization/client_0/`.
+`archive_manifest.json` records their original locations, sizes, and SHA-256 hashes.
+The model and normalization were also copied to
+`FL/models/legacy_before_reorganization/client_0/` for future use. The original run
+date and player were not recorded, so the legacy metadata leaves them unknown.
+
+The inference folder is prepared for later work; this reorganization does not add
+an inference command. Dataset exports remain under `data/ingestion_data/<player>/`.
+
+### Checks without Arduino hardware
+
+```bash
+python -m unittest discover -s FL/tests -v
+python FL/training/train_arduino_fl.py --help
+python FL/training/fl_BLE_PC.py --help
+python FL/training/export_data.py --help
+```
+
+The trainer/coordinator tests simulate devices; they do not open serial or BLE connections.
 
 ---
 

@@ -1,0 +1,34 @@
+{
+  "original_location": "FL/results",
+  "note": "Original outputs preserved byte-for-byte; original run date and player not verified.",
+  "files": {
+    "client_0/arduino_batch_history.csv": {
+      "sha256": "f69e8482d0efd9aa7e3941c24ce78553645c64ef514d29dea72e6c7daaf4f0d9",
+      "bytes": 65305
+    },
+    "client_0/arduino_history.csv": {
+      "sha256": "82f056b3a55d28a43c550e83da13fc4735223a454ce228bfb05ac33ff2472a5d",
+      "bytes": 23748
+    },
+    "client_0/arduino_initial_results.csv": {
+      "sha256": "66ec7a4ebe3101978da380170a06796f4c5bd24a1af74211dcde5da9eb20f248",
+      "bytes": 479
+    },
+    "client_0/arduino_test_results.csv": {
+      "sha256": "96788c0af8415941f0e2188d9c8fd55dfbc5e84e7c317dc956a1117717a16771",
+      "bytes": 469
+    },
+    "client_0/arduino_trained_weights.bin": {
+      "sha256": "1eaf21f4b331a46607d00a922134556ba109db566fe3ddd46fc9bbd06b8c463f",
+      "bytes": 4592
+    },
+    "client_0/mean.bin": {
+      "sha256": "fce9cbe5b054cbbdc872fbbc8d9a5a2865bfa31a5462ee75b69bd4e8b9d19840",
+      "bytes": 24
+    },
+    "client_0/variance.bin": {
+      "sha256": "5e7650661c255168b1e37683359a18b96b6b7f32b549bb8163e7601c80e14134",
+      "bytes": 24
+    }
+  }
+}
