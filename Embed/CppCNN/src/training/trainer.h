@@ -55,5 +55,15 @@ void reset_optimizer();
 // Get the number of Adam updates
 uint32_t get_optimizer_step();
 
+// Predict a single normalized IMU window.
+//
+// input:         (WINDOW_SIZE, INPUT_CHANNELS)
+// probabilities: (NUM_CLASSES,)
+//
+// No backward propagation or parameter update.
+bool predict_sample(
+    const float* input,
+    float* probabilities
+);
 
 #endif

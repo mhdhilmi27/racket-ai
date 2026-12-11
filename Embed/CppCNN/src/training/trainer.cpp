@@ -53,6 +53,95 @@ uint32_t get_optimizer_step()
 {
     return optimizer.get_step();
 }
+
+    // ============================================================
+    // Predict one sample
+    // ============================================================
+
+    bool predict_sample(
+        const float* input,
+        float* probabilities
+    )
+    {
+        // Validate model and input
+        if (!initialized ||
+            input == nullptr ||
+            probabilities == nullptr)
+        {
+            return false;
+        }
+
+
+        // --------------------------------------------------------
+        // 1. Forward propagation
+        //
+        // input:  (200, 6)
+        // logits: (4,)
+        // --------------------------------------------------------
+
+        const float* logits = model.forward(input);
+
+
+        // --------------------------------------------------------
+        // 2. Find maximum logit
+        //
+        // Used for numerically stable softmax
+        // --------------------------------------------------------
+
+        float max_logit = logits[0];
+
+        for (int c = 0; c < NUM_CLASSES; c++)
+        {
+            if (!std::isfinite(logits[c]))
+            {
+                return false;
+            }
+
+            if (logits[c] > max_logit)
+            {
+                max_logit = logits[c];
+            }
+        }
+
+
+        // --------------------------------------------------------
+        // 3. Calculate exponentials
+        // --------------------------------------------------------
+
+        float sum_exp = 0.0f;
+
+        for (int c = 0; c < NUM_CLASSES; c++)
+        {
+            probabilities[c] =
+                std::exp(logits[c] - max_logit);
+
+            sum_exp += probabilities[c];
+        }
+
+
+        if (!std::isfinite(sum_exp) ||
+            sum_exp <= 0.0f)
+        {
+            return false;
+        }
+
+
+        // --------------------------------------------------------
+        // 4. Normalize probabilities
+        // --------------------------------------------------------
+
+        const float inv_sum = 1.0f / sum_exp;
+
+        for (int c = 0; c < NUM_CLASSES; c++)
+        {
+            probabilities[c] *= inv_sum;
+        }
+
+
+        return true;
+    }
+
+
 // ============================================================
 // 3. Initialize training
 // ============================================================
@@ -466,6 +555,7 @@ TrainingResult evaluate_batch(
             correct++;
         }
     }
+
 
 
     // ========================================================

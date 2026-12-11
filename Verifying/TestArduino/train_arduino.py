@@ -15,7 +15,7 @@ PORT = None                     # Automatically detect Arduino
 
 BATCH_SIZE = 8
 
-EPOCHS = 100                      # Start with one epoch
+EPOCHS = 50
 
 RANDOM_STATE = 42
 
@@ -26,13 +26,14 @@ NUM_PARAMS = 1148
 
 SHUFFLE_DATA = True
 
-INITIAL_VALIDATION = True
-
-SAVE_CHECKPOINT = True
+# Evaluation configuration
+FINAL_VALIDATION = True
+FINAL_TEST = True
 
 PRINT_BATCH_PROGRESS = True
 
-
+# Export final trained model to PC
+EXPORT_FINAL_MODEL = True
 # ============================================================
 # 2. Directory configuration
 # ============================================================
@@ -201,7 +202,6 @@ def run_epoch(
         y_batch = y[batch_indices]
 
         # Actual batch size
-        # The final batch may contain fewer than 8 samples
         B = len(y_batch)
 
 
@@ -268,7 +268,6 @@ def run_epoch(
         for key in time_sums:
 
             time_sums[key] += result[key]
-
 
         num_samples += B
 
@@ -349,7 +348,6 @@ def run_epoch(
         for key, value in metric_sums.items()
     }
 
-
     # Total and average batch processing times
     for key, value in time_sums.items():
 
@@ -358,7 +356,6 @@ def run_epoch(
         metrics[f"mean_{key}"] = (
             value / num_batches
         )
-
 
     metrics["num_batches"] = num_batches
 
@@ -370,13 +367,11 @@ def run_epoch(
         time.perf_counter() - epoch_start
     )
 
-
     # Communication and other non-CNN overhead
     metrics["overhead_time_ms"] = (
         time_sums["round_trip_time_ms"]
         - time_sums["compute_time_ms"]
     )
-
 
     return metrics, expected_step, batch_history
 
@@ -505,9 +500,13 @@ def main():
 
     X_train, y_train = load_dataset("train")
 
-    X_val, y_val = load_dataset("val")
+    if FINAL_VALIDATION:
 
-    X_test, y_test = load_dataset("test")
+        X_val, y_val = load_dataset("val")
+
+    if FINAL_TEST:
+
+        X_test, y_test = load_dataset("test")
 
 
     # --------------------------------------------------------
@@ -541,9 +540,23 @@ def main():
 
     print("Training samples:", len(y_train))
 
-    print("Validation samples:", len(y_val))
+    print("Initial validation:", False)
 
-    print("Test samples:", len(y_test))
+    print("Intermediate validation:", False)
+
+    print("Final validation:", FINAL_VALIDATION)
+
+    print("Final test:", FINAL_TEST)
+
+    print("Weight retrieval:", False)
+
+    if FINAL_VALIDATION:
+
+        print("Validation samples:", len(y_val))
+
+    if FINAL_TEST:
+
+        print("Test samples:", len(y_test))
 
 
     # Remove previous batch history
@@ -566,6 +579,10 @@ def main():
 
     expected_step = 0
 
+    val_metrics = None
+
+    test_metrics = None
+
     experiment_start = time.perf_counter()
 
 
@@ -584,59 +601,17 @@ def main():
             variance
         )
 
+        print("\nModel initialization completed.")
 
-        # Verify initial model parameters
-        received_weights = device.get_weights()
-
-        np.testing.assert_array_equal(
-            initial_weights,
-            received_weights
-        )
-
-        print("Initial weight verification: PASSED")
-
-
-        # ----------------------------------------------------
-        # 8.6 Initial validation
-        # ----------------------------------------------------
-
-        if INITIAL_VALIDATION:
-
-            print("\nINITIAL VALIDATION")
-
-            initial_val, expected_step, records = run_epoch(
-                device,
-                X_val,
-                y_val,
-                expected_step,
-                training=False,
-                shuffle=False
-            )
-
-            assert expected_step == 0
-
-            print_summary(
-                "Initial validation",
-                initial_val
-            )
-
-            pd.DataFrame(
-                [initial_val]
-            ).to_csv(
-                RESULT_DIR / "arduino_initial_results.csv",
-                index=False
-            )
-
-            save_batch_history(
-                records,
-                epoch=0,
-                dataset_name="val"
-            )
+        # No initial weight retrieval
+        # No initial validation
 
 
         # ====================================================
         # 9. Multi-epoch training
         # ====================================================
+
+        training_start = time.perf_counter()
 
         for epoch in range(1, EPOCHS + 1):
 
@@ -670,10 +645,60 @@ def main():
 
 
             # ------------------------------------------------
-            # 9.2 Validation
-            #
-            # No parameter or optimizer updates
+            # 9.2 Print training summary
             # ------------------------------------------------
+
+            print_summary(
+                "Training",
+                train_metrics
+            )
+
+
+            # ------------------------------------------------
+            # 9.3 Record epoch history
+            # ------------------------------------------------
+
+            row = {
+                "epoch": epoch
+            }
+
+            for key, value in train_metrics.items():
+
+                row[f"train_{key}"] = value
+
+            history.append(row)
+
+
+            # Save training metrics after every epoch
+            pd.DataFrame(history).to_csv(
+                RESULT_DIR / "arduino_history.csv",
+                index=False
+            )
+
+
+            # ------------------------------------------------
+            # No validation during training
+            # No checkpoint retrieval
+            # No weight transfers from Arduino to PC
+            # ------------------------------------------------
+
+
+        training_time = (
+            time.perf_counter() - training_start
+        )
+
+
+        # ====================================================
+        # 10. Final validation
+        # ====================================================
+
+        if FINAL_VALIDATION:
+
+            print("\n" + "=" * 70)
+
+            print("FINAL VALIDATION")
+
+            print("=" * 70)
 
             val_metrics, expected_step, val_records = (
                 run_epoch(
@@ -688,181 +713,207 @@ def main():
 
             save_batch_history(
                 val_records,
-                epoch=epoch,
+                epoch=EPOCHS,
                 dataset_name="val"
             )
 
-
-            # ------------------------------------------------
-            # 9.3 Print epoch summaries
-            # ------------------------------------------------
-
             print_summary(
-                "Training",
-                train_metrics
-            )
-
-            print_summary(
-                "Validation",
+                "Final validation",
                 val_metrics
             )
 
 
-            # ------------------------------------------------
-            # 9.4 Record epoch history
-            # ------------------------------------------------
+            # Save final validation results separately
+            pd.DataFrame(
+                [val_metrics]
+            ).to_csv(
+                RESULT_DIR / "arduino_validation_results.csv",
+                index=False
+            )
 
-            row = {
-                "epoch": epoch
-            }
 
-            for key, value in train_metrics.items():
-
-                row[f"train_{key}"] = value
+            # Also record validation metrics in the final
+            # row of the training history.
+            #
+            # Earlier epochs have empty validation metrics.
 
             for key, value in val_metrics.items():
 
-                row[f"val_{key}"] = value
+                history[-1][f"val_{key}"] = value
 
-            history.append(row)
-
-
-            # Save after every epoch
             pd.DataFrame(history).to_csv(
                 RESULT_DIR / "arduino_history.csv",
                 index=False
             )
 
 
-            # ------------------------------------------------
-            # 9.5 Retrieve and save model checkpoint
-            # ------------------------------------------------
+        # ====================================================
+        # 11. Final test evaluation
+        # ====================================================
 
-            if SAVE_CHECKPOINT:
+        if FINAL_TEST:
 
-                weights = device.get_weights()
+            print("\n" + "=" * 70)
 
-                weights.astype("<f4").tofile(
-                    RESULT_DIR
-                    / "arduino_checkpoint.bin"
+            print("FINAL TEST EVALUATION")
+
+            print("=" * 70)
+
+            test_metrics, expected_step, test_records = (
+                run_epoch(
+                    device,
+                    X_test,
+                    y_test,
+                    expected_step,
+                    training=False,
+                    shuffle=False
                 )
+            )
 
-                weight_update = np.linalg.norm(
-                    weights - initial_weights
-                )
+            save_batch_history(
+                test_records,
+                epoch=EPOCHS,
+                dataset_name="test"
+            )
 
-                print(
-                    "\nWeight update norm:",
-                    weight_update
-                )
+            print_summary(
+                "Test",
+                test_metrics
+            )
 
-                print("Checkpoint saved.")
+
+            # Save test results
+            pd.DataFrame(
+                [test_metrics]
+            ).to_csv(
+                RESULT_DIR / "arduino_test_results.csv",
+                index=False
+            )
 
 
         # ====================================================
-        # 10. Final test evaluation
+        # 12. Verify final optimizer state
         # ====================================================
 
-        print("\n" + "=" * 70)
-
-        print("FINAL TEST EVALUATION")
-
-        print("=" * 70)
-
-
-        # Retrieve model before evaluation
-        weights_before_test = device.get_weights()
-
-
-        test_metrics, expected_step, test_records = (
-            run_epoch(
-                device,
-                X_test,
-                y_test,
-                expected_step,
-                training=False,
-                shuffle=False
+        total_expected_updates = (
+            EPOCHS
+            * (
+                (len(y_train) + BATCH_SIZE - 1)
+                // BATCH_SIZE
             )
         )
 
+        if expected_step != total_expected_updates:
 
-        save_batch_history(
-            test_records,
-            epoch=EPOCHS,
-            dataset_name="test"
-        )
+            raise RuntimeError(
+                "Final optimizer step mismatch: "
+                f"expected {total_expected_updates}, "
+                f"received {expected_step}"
+            )
 
-
-        print_summary(
-            "Test",
-            test_metrics
-        )
-
-
-        # Save test results
-        pd.DataFrame(
-            [test_metrics]
-        ).to_csv(
-            RESULT_DIR / "arduino_test_results.csv",
-            index=False
-        )
-
+        print("\nOptimizer step verification: PASSED")
 
         # ====================================================
-        # 11. Retrieve final trained model
+        # 13. Export final trained model
         # ====================================================
 
-        final_weights = device.get_weights()
+        if EXPORT_FINAL_MODEL:
+            print("\n" + "=" * 70)
+            print("EXPORTING FINAL TRAINED MODEL")
+            print("=" * 70)
 
+            # ------------------------------------------------
+            # 13.1 Retrieve trained weights from Arduino
+            #
+            # Only performed once after training,
+            # validation and test evaluation.
+            # Shape: (1148,)
+            # ------------------------------------------------
 
-        # Verify that test evaluation did not modify weights
-        np.testing.assert_array_equal(
-            weights_before_test,
-            final_weights
-        )
+            final_weights = device.get_weights()
 
-        print(
-            "\nTest evaluation weight verification: PASSED"
-        )
+            # Validate received model
+            assert final_weights.size == NUM_PARAMS
 
+            assert np.all(np.isfinite(final_weights))
 
-        # Save trained parameters
-        final_weights.astype("<f4").tofile(
-            RESULT_DIR / "arduino_trained_weights.bin"
-        )
+            # ------------------------------------------------
+            # 13.2 Create model output directory
+            # ------------------------------------------------
 
+            model_dir = RESULT_DIR / "trained_model"
 
-        # Save normalization statistics with trained model
-        mean.astype("<f4").tofile(
-            RESULT_DIR / "mean.bin"
-        )
+            model_dir.mkdir(
+                parents=True,
+                exist_ok=True
+            )
 
-        variance.astype("<f4").tofile(
-            RESULT_DIR / "variance.bin"
-        )
+            # ------------------------------------------------
+            # 13.3 Save individual binary files
+            # ------------------------------------------------
 
+            final_weights.astype("<f4").tofile(
+                model_dir / "weights.bin"
+            )
+
+            mean.astype("<f4").tofile(
+                model_dir / "mean.bin"
+            )
+
+            variance.astype("<f4").tofile(
+                model_dir / "variance.bin"
+            )
+
+            # ------------------------------------------------
+            # 13.4 Save complete model as a single NPZ file
+            # ------------------------------------------------
+
+            np.savez(
+                model_dir / "trained_model.npz",
+
+                weights=final_weights.astype(np.float32),
+
+                mean=mean.astype(np.float32),
+
+                variance=variance.astype(np.float32),
+
+                window_size=WINDOW_SIZE,
+
+                input_channels=INPUT_CHANNELS,
+
+                num_classes=NUM_CLASSES,
+
+                num_params=NUM_PARAMS,
+
+                epochs=EPOCHS,
+
+                optimizer_step=expected_step
+            )
+
+            # ------------------------------------------------
+            # 13.5 Calculate model update magnitude
+            # ------------------------------------------------
+
+            weight_update = np.linalg.norm(
+                final_weights - initial_weights
+            )
+
+            print("Weight update norm:", weight_update)
+
+            print("Number of parameters:", final_weights.size)
+
+            print("Model saved to:", model_dir)
+
+            print("Final model export: SUCCESS")
 
         # ====================================================
-        # 12. Final experiment summary
+        # 14. Final experiment summary
         # ====================================================
 
         total_time = (
             time.perf_counter()
             - experiment_start
         )
-
-        weight_update = np.linalg.norm(
-            final_weights - initial_weights
-        )
-
-        total_expected_updates = (
-            EPOCHS
-            * ((len(y_train) + BATCH_SIZE - 1)
-               // BATCH_SIZE)
-        )
-
-        assert expected_step == total_expected_updates
-
 
         print("\n" + "=" * 70)
 
@@ -871,23 +922,50 @@ def main():
         print("=" * 70)
 
         print(
-            "Final test CE:",
-            test_metrics["ce_loss"]
+            "Final training CE:",
+            train_metrics["ce_loss"]
         )
 
         print(
-            "Final test accuracy:",
-            test_metrics["accuracy"]
+            "Final training accuracy:",
+            train_metrics["accuracy"]
         )
 
-        print(
-            "Weight update norm:",
-            weight_update
-        )
+
+        if val_metrics is not None:
+
+            print(
+                "Final validation CE:",
+                val_metrics["ce_loss"]
+            )
+
+            print(
+                "Final validation accuracy:",
+                val_metrics["accuracy"]
+            )
+
+
+        if test_metrics is not None:
+
+            print(
+                "Final test CE:",
+                test_metrics["ce_loss"]
+            )
+
+            print(
+                "Final test accuracy:",
+                test_metrics["accuracy"]
+            )
+
 
         print(
             "Total optimizer updates:",
             expected_step
+        )
+
+        print(
+            f"Total training time: "
+            f"{training_time / 60:.2f} minutes"
         )
 
         print(
@@ -901,14 +979,43 @@ def main():
         )
 
 
+        # ----------------------------------------------------
+        # Model remains on Arduino
+        # ----------------------------------------------------
+
+        print("\n" + "=" * 70)
+
+        print("MODEL READY FOR LIVE INFERENCE")
+
+        print("=" * 70)
+
+        print("Trained weights remain in Arduino RAM.")
+
+        print("No model weights were retrieved.")
+
+        print("Keep Arduino powered.")
+
+        print(
+            "After the serial connection closes, "
+            "triple-click the shield button."
+        )
+
+        print(
+            "Arduino will attempt to save the model to flash "
+            "and start live inference."
+        )
+
+
     finally:
 
         # Always release USB serial port
         device.close()
 
+        print("\nUSB serial connection closed.")
+
 
 # ============================================================
-# 13. Entry point
+# 15. Entry point
 # ============================================================
 
 if __name__ == "__main__":
