@@ -59,7 +59,7 @@ racket-ai/
 ├── data/
 │   └── raw/
 │
-├── data_collection/
+├── data_collector/
 │   └── process_data.py
 │
 ├── Embed/
@@ -130,7 +130,7 @@ racket-ai/
 | Module | Responsibility |
 |---|---|
 | `data/raw/` | Collected raw badminton IMU measurements |
-| `data_collection/` | IMU data loading and preprocessing |
+| `data_collector/` | IMU data loading and preprocessing |
 | `PythonCNN/` | Python reference CNN implementation |
 | `CppCNN/` | Reusable C++ CNN training framework |
 | `TestCNN/` | Standalone Arduino CNN functionality verification |

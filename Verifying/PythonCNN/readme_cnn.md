@@ -27,7 +27,7 @@ RacketAI/
 ├── data/
 │   ├── raw/
 │   └── processed/
-├── data_collection/
+├── data_collector/
 │   └── process_data.py
 ├── model_training/
 ├── notebooks/
@@ -120,7 +120,7 @@ TensorFlow is not required for the custom CNN training framework.
 The framework reuses the existing `IMUDataLoader` implemented in:
 
 ```
-data_collection/process_data.py
+data_collector/process_data.py
 ```
 
 Raw IMU recordings should be stored in:
@@ -667,7 +667,7 @@ The current centralized script splits the combined dataset, whereas the federate
 
 ## 12. Troubleshooting
 
-### ModuleNotFoundError: data_collection
+### ModuleNotFoundError: data_collector
 
 Check that the project root is added to the Python import path before importing `IMUDataLoader`.
 

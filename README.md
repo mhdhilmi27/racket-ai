@@ -43,13 +43,13 @@ python -m pip install -r requirements.txt
 
 ### 3. Upload the Arduino firmware
 
-Open `data_collection/data_collector/data_collector.ino` in Arduino IDE. Select the correct board and serial port, compile the sketch, and upload it to the Arduino.
+Open `data_collector/firmware/firmware.ino` in Arduino IDE. Select the correct board and serial port, compile the sketch, and upload it to the Arduino.
 
 The firmware uses the `Harvard_TinyMLx` and `Arduino_LSM9DS1` libraries. Install them through Arduino Library Manager if needed. The latter is for the original Nano 33 BLE Sense; Rev2 requires the appropriate IMU library and firmware adjustment.
 
 ### 4. Configure the data collector
 
-Open `data_collection/collect_data.py` and change `PLAYER_ID` to your name or unique participant ID:
+Open `data_collector/collect_data.py` and change `PLAYER_ID` to your name or unique participant ID:
 
 ```python
 PLAYER_ID = "your_name"
@@ -77,10 +77,10 @@ Close Arduino Serial Monitor and Serial Plotter before running the Python script
 From the repository root:
 
 ```bash
-python -u data_collection/collect_data.py
+python -u data_collector/collect_data.py
 ```
 
-Alternatively, from inside `data_collection/`:
+Alternatively, from inside `data_collector/`:
 
 ```bash
 python -u collect_data.py

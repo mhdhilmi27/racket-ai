@@ -7,7 +7,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, confusion_matrix
 
 # Existing IMU data loader
-from data_collection.process_data import IMUDataLoader
+from data_collector.process_data import IMUDataLoader
 
 # Custom CNN model builder
 from model_builder import build_model

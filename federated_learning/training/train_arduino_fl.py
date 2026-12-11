@@ -153,6 +153,13 @@ def run_epoch(
     return metrics, expected_step, batch_history
 
 
+def format_duration(seconds: float) -> str:
+    """196.9 -> '3m 17s'; 3725 -> '1h 02m 05s'."""
+    minutes, secs = divmod(int(round(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes:02d}m {secs:02d}s" if hours else f"{minutes}m {secs:02d}s"
+
+
 def save_batch_history(result_dir: Path, records, epoch: int, dataset_name: str):
     df = pd.DataFrame(records)
     df.insert(0, "dataset", dataset_name)
@@ -304,7 +311,10 @@ def main(argv=None):
         write_metadata(result_dir, metadata)
         if device is not None:
             device.close()
-        print(f"Total elapsed: {metadata['elapsed_time_s']:.2f} s | Results: {result_dir}")
+        print(
+            f"\n[Client {args.client_id}] TOTAL TIME: {format_duration(metadata['elapsed_time_s'])} "
+            f"({metadata['elapsed_time_s']:.1f} s, {metadata['status']}) | Results: {result_dir}"
+        )
 
 
 if __name__ == "__main__":
