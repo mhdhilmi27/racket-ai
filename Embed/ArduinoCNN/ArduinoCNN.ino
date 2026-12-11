@@ -35,9 +35,9 @@ constexpr uint8_t INIT_MODEL  = 0x01;
 constexpr uint8_t TRAIN_BATCH = 0x02;
 constexpr uint8_t EVAL_BATCH  = 0x03;
 constexpr uint8_t GET_WEIGHTS = 0x04;
-constexpr uint8_t SAVE_MODEL  = 0x05;
-constexpr uint8_t PREDICT_BATCH = 0x06;
 
+constexpr uint8_t PREDICT_BATCH = 0x06;
+constexpr uint8_t SAVE_MODEL  = 0x07;
 
 static_assert(
     sizeof(float) == 4,
@@ -107,9 +107,6 @@ static float batch_data[
 static uint8_t batch_labels[MAX_BATCH_SIZE];
 static float batch_probabilities[MAX_BATCH_SIZE * NUM_CLASSES];
 
-static bool model_initialized = false;
-
-static uint32_t last_batch_id = 0;
 
 
 // ============================================================
