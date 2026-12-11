@@ -18,6 +18,7 @@ INIT_MODEL = 0x01
 TRAIN_BATCH = 0x02
 EVAL_BATCH = 0x03
 GET_WEIGHTS = 0x04
+PREDICT_BATCH = 0x06
 
 WINDOW_SIZE = 200
 INPUT_CHANNELS = 6
@@ -398,7 +399,8 @@ class ArduinoClient:
 
         assert command in (
             TRAIN_BATCH,
-            EVAL_BATCH
+            EVAL_BATCH,
+            PREDICT_BATCH
         )
 
         self.batch_id += 1
@@ -497,7 +499,40 @@ class ArduinoClient:
                     f"Invalid metric: {key}"
                 )
 
+        if command == PREDICT_BATCH:
+            result["predictions"] = self.read_predictions(y_batch)
+
         return result
+
+    def read_predictions(self, labels):
+        predictions = []
+        for index, label in enumerate(labels):
+            fields = self.receive_response().split(",")
+            if len(fields) != 5 + NUM_CLASSES or fields[0] != "PREDICTION":
+                raise RuntimeError("Invalid prediction response")
+            batch_id, sample_index, actual, predicted = map(int, fields[1:5])
+            probabilities = np.asarray(fields[5:], dtype=float)
+            if (batch_id != self.batch_id or sample_index != index
+                    or actual != int(label)):
+                raise RuntimeError("Prediction does not match the requested sample")
+            if (not np.all(np.isfinite(probabilities))
+                    or np.any(probabilities < 0) or np.any(probabilities > 1)
+                    or not np.isclose(probabilities.sum(), 1.0, atol=1e-6)
+                    or predicted not in range(NUM_CLASSES)):
+                raise RuntimeError("Invalid prediction probabilities")
+            # Decimal serialization may round near-equal probabilities to a tie.
+            if probabilities[predicted] < probabilities.max() - 1e-7:
+                raise RuntimeError("Prediction disagrees with probabilities")
+            predictions.append({
+                "actual_id": actual,
+                "predicted_id": predicted,
+                "probabilities": probabilities.tolist(),
+            })
+        return predictions
+
+    def predict_batch(self, X_batch, y_batch):
+        """Evaluate labeled samples and return probabilities without training."""
+        return self.send_batch(X_batch, y_batch, command=PREDICT_BATCH)
 
 
     # ========================================================

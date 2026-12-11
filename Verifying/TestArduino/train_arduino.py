@@ -890,9 +890,12 @@ def main():
             expected_step
         )
 
+        hours, remainder = divmod(round(total_time), 3600)
+        minutes, seconds = divmod(remainder, 60)
+
         print(
-            f"Total experiment time: "
-            f"{total_time / 60:.2f} minutes"
+            f"Total elapsed time: "
+            f"{hours:02d}h {minutes:02d}m {seconds:02d}s"
         )
 
         print(
