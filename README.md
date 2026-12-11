@@ -1,127 +1,136 @@
 # RacketAI
 
-## Project Description
+RacketAI recognizes badminton strokes from IMU data (3-axis accelerometer and gyroscope) on an **Arduino Nano 33 BLE Sense**. A small CNN is trained **on the Arduino itself** with **federated learning**: every board trains on its own player's data, and a PC averages the boards' models over **Bluetooth (BLE)** after each epoch. Only model weights are shared, never the raw data.
 
-RacketAI is a Machine Learning for IoT project focused on badminton stroke recognition using IMU data from an Arduino Nano 33 BLE Sense with the TinyML Shield. The system collects three-axis accelerometer and three-axis gyroscope measurements for machine learning. The project explores TinyML, federated learning, and, if feasible, continual learning.
+The model classifies 4 classes: `forehand`, `backhand`, `overhead` and `idle`.
 
-The initial dataset consists of three stroke classes and one stand for idle(no stroke performing):
-
-| Class ID | Stroke   |
-|----------|----------|
-| 0        | Forehand |
-| 1        | Backhand |
-| 2        | Overhead |
-| 3        | Idle     |
-
-## How to Collect Data
-
-### 1. Set up the Python environment
-
-Open a terminal in the repository root. Activate your existing ML IoT Python environment or create a new virtual environment:
-
-```bash
-python -m venv .venv
+```
+ Board 1 (player A) ──USB: training data──┐
+ Board 2 (player B) ──USB: training data──┤  PC
+        ▲                                 │
+        └──── BLE: FedAvg global model ───┘
 ```
 
-Activate the environment on macOS/Linux:
+To collect new recordings, see [data_collector/README.md](data_collector/README.md).
+
+---
+
+## How to run federated learning
+
+### 0. Set up the Python environment (once)
 
 ```bash
+cd racket-ai
+python3 -m venv .venv
 source .venv/bin/activate
+pip install -r federated_learning/requirements.txt
 ```
 
-On Windows (PowerShell):
+Activate the environment (`source .venv/bin/activate`) in every new terminal.
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
+### 1. Copy CppCNN to the Arduino library folder
 
-### 2. Install the dependencies
+The firmware uses the `CppCNN` library, so copy `Embed/CppCNN` into your Arduino libraries folder:
 
 ```bash
-python -m pip install -r requirements.txt
+cp -R Embed/CppCNN ~/Documents/Arduino/libraries/
 ```
 
-### 3. Upload the Arduino firmware
+Copy it again whenever `Embed/CppCNN` changes.
 
-Open `data_collector/firmware/firmware.ino` in Arduino IDE. Select the correct board and serial port, compile the sketch, and upload it to the Arduino.
+### 2. Upload the code to each Arduino
 
-The firmware uses the `Harvard_TinyMLx` and `Arduino_LSM9DS1` libraries. Install them through Arduino Library Manager if needed. The latter is for the original Nano 33 BLE Sense; Rev2 requires the appropriate IMU library and firmware adjustment.
+1. Open `Embed/ArduinoCNN/ArduinoCNN.ino` in the Arduino IDE.
+2. Give every board a **unique** BLE name near the top of the file:
+   ```cpp
+   constexpr const char* DEVICE_NAME = "RacketFL_01";   // second board: "RacketFL_02"
+   ```
+3. Select **Arduino Nano 33 BLE** and the board's port, then click **Upload**.
+4. Close the Serial Monitor afterwards, because it blocks the port.
 
-### 4. Configure the data collector
-
-Open `data_collector/collect_data.py` and change `PLAYER_ID` to your name or unique participant ID:
-
-```python
-PLAYER_ID = "your_name"
-```
-
-This identifies the participant who collected each recording, which is important for federated learning. The stroke class is selected using the shield button.
-
-Also check that `PORT` matches your Arduino's serial port (for example, `/dev/cu.usbmodem1101` on macOS or `COM3` on Windows).
-
-### 5. Understand the LED indicators
-
-| LED color | Meaning                        |
-|-----------|--------------------------------|
-| 🔴 Red    | Forehand selected              |
-| 🟢 Green  | Backhand selected              |
-| 🔵 Blue   | Overhead selected              |
-| ⚪ White  | Idle selected                  |
-| 🟣 Purple | Preparation period (2 seconds) |
-| 🟡 Yellow | Recording in progress          |
-
-### 6. Run the data collector
-
-Close Arduino Serial Monitor and Serial Plotter before running the Python script. Only one application should read the serial port at a time.
-
-From the repository root:
+Find the ports of the connected boards:
 
 ```bash
-python -u data_collector/collect_data.py
+ls /dev/cu.usbmodem*        # macOS; on Windows, look for COM ports
 ```
 
-Alternatively, from inside `data_collector/`:
+### 3. Start the PC coordinator (BLE FedAvg)
+
+Start this first. It waits until all boards are found.
 
 ```bash
-python -u collect_data.py
+python federated_learning/training/fl_BLE_PC.py --devices <NUMBER_OF_BOARDS> --epochs <EPOCHS> --run-id <RUN_NAME>
 ```
 
-The Arduino reads the IMU and transmits measurements over USB serial. Python receives the measurements and writes them to CSV files, offloading file storage and management from the Arduino.
+Example with 2 boards and 50 epochs:
 
-### 7. Select the stroke class
-
-Double-click the TinyML Shield button to cycle through Forehand, Backhand, Overhead, and Idle. Check the RGB LED and the Python terminal to confirm the selected class.
-
-### 8. Start a recording
-
-Single-click the button to start. The LED turns purple during the two-second preparation period. Hold the racket still and get ready.
-
-### 9. Perform one stroke
-
-Wait until the LED turns **yellow** before performing the stroke.
-
-Start from a stationary position, perform **one stroke only**, and return to a stationary position. Keep the sensor mounting position and orientation consistent across recordings.
-
-### 10. Stop the recording
-
-Single-click the button again after completing the stroke. The LED returns to the selected class color, and Python closes the CSV file. Check the terminal for the number of samples saved and the file path.
-
-Repeat the procedure for each stroke. Each CSV file should contain only one stroke, with a short stationary period before and after it.
-
-### 11. Example of a good recording
-
-The following example shows a forehand recording with a stationary period at the beginning, a clear stroke movement in the middle, and a return to a relatively stationary state at the end.
-
-![Example forehand IMU recording](docs/images/forehand-example.png)
-
-### 12. Visualize the recorded data
-
-Open `IMU_data_visualization.ipynb` in VS Code or Jupyter Notebook and select the correct Python environment as the kernel. Run the setup and function-definition cells, then call:
-
-```python
-plot_imu("forehand", 0)
+```bash
+python federated_learning/training/fl_BLE_PC.py --devices 2 --epochs 50 --run-id alen_hilmi_50_epochs
 ```
 
-The first argument is the stroke class (`forehand`, `backhand`, or `overhead`). The second argument is the zero-based file index, with CSV files sorted by filename. Index `0` selects the first file, `1` the second, and so on.
+### 4. Start training on each Arduino
 
-The notebook plots the three accelerometer axes and three gyroscope axes against time, with the filename in the figure title. Use it to check that each recording contains one complete stroke and stationary periods before and after the movement.
+Open one terminal per board:
+
+```bash
+python federated_learning/training/train_arduino_fl.py --port <PORT> --client-id <ID> --player <PLAYER> --epochs <EPOCHS> --run-id <RUN_NAME>
+```
+
+Example (2 terminals):
+
+```bash
+# Terminal 2: board 1 trains on hilmi
+python federated_learning/training/train_arduino_fl.py --port /dev/cu.usbmodem1101 --client-id 0 --player hilmi --epochs 50 --run-id alen_hilmi_50_epochs
+
+# Terminal 3: board 2 trains on alen
+python federated_learning/training/train_arduino_fl.py --port /dev/cu.usbmodem1201 --client-id 1 --player alen --epochs 50 --run-id alen_hilmi_50_epochs
+```
+
+Rules:
+
+- `--epochs` and `--run-id` must be the **same** for the coordinator and every board.
+- Every board needs its own `--client-id` (0, 1, 2, …) and `--port`.
+- `--player` is a folder in `data/ingestion_data/` (`hilmi`, `alen`, `ning`, `player_YunzheChen`).
+- Use a **new** `--run-id` for every experiment. Existing results are never overwritten.
+
+When a board finishes, it prints its test accuracy and the total time.
+
+### 5. Results
+
+Everything from one run is saved in one folder:
+
+```
+federated_learning/training/results/<RUN_NAME>/
+├── coordinator/     # aggregation log, weights per round, final global_weights.bin
+├── client_0/        # training logs (CSV), test results, global_weights.bin, mean.bin, variance.bin
+└── client_1/
+```
+
+To deploy the trained model or run inference, you only need `global_weights.bin` with the matching `mean.bin` and `variance.bin`.
+
+---
+
+## Test the model on the Arduino (inference)
+
+This loads a trained model onto a board and tests it on a player's held-out test data. The terminal shows the actual class, the predicted class and its probability for each sample.
+
+```bash
+python federated_learning/inference/run_inference.py --run-id <RUN_NAME> --model coordinator --norm-from client_0 --player <PLAYER>
+```
+
+Example:
+
+```bash
+python federated_learning/inference/run_inference.py --run-id alen_hilmi_50_epochs --model coordinator --norm-from client_0 --player ning
+```
+
+Results are saved in `federated_learning/inference/results/`. Run the script without arguments to list the available runs and players.
+
+| Test player | Accuracy (`alen_hilmi_50_epochs`) |
+|---|---|
+| alen (trained on) | 100% |
+| hilmi (trained on) | 100% |
+| ning (unseen) | 85% |
+| player_YunzheChen (unseen) | 94% |
+
+More detail: [federated_learning/readme.md](federated_learning/readme.md).
