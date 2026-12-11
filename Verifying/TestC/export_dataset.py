@@ -73,7 +73,7 @@ SELECTED_PLAYERS = [
 ]
 
 SELECTED_PLAYERS = [
-    "player_YunzheChen"
+    "alen"
 ]
 
 config = {
