@@ -72,9 +72,9 @@ SELECTED_PLAYERS = [
     "ning"
 ]
 
-SELECTED_PLAYERS = [
-    "player_YunzheChen"
-]
+# SELECTED_PLAYERS = [
+#     "hilmi"
+# ]
 
 config = {
     "filters": [16],
