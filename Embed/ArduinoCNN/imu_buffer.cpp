@@ -24,8 +24,7 @@ static_assert(
 );
 
 static_assert(
-    PRE_PEAK_SAMPLES + POST_PEAK_SAMPLES
-        == WINDOW_SIZE,
+    PRE_PEAK_SAMPLES + POST_PEAK_SAMPLES == WINDOW_SIZE,
     "Peak window size must match CNN input"
 );
 
@@ -45,8 +44,7 @@ static_assert(
 );
 
 static_assert(
-    IMU_BUFFER_SIZE >=
-        CAPTURE_SIZE + POST_PEAK_SAMPLES,
+    IMU_BUFFER_SIZE >= CAPTURE_SIZE + POST_PEAK_SAMPLES,
     "Insufficient history buffer capacity"
 );
 
@@ -77,44 +75,39 @@ static CaptureState capture_state =
 //
 // Channel order:
 // ax, ay, az, gx, gy, gz
-//
-// Each row contains one raw IMU sample.
 
 static float imu_buffer[
     IMU_BUFFER_SIZE
 ][INPUT_CHANNELS];
 
 
-// Next position to write
+// Next position to write.
 static uint32_t write_index = 0;
 
 
-// Number of valid samples currently retained
+// Number of valid samples currently retained.
 static uint32_t sample_count = 0;
 
 
 // ============================================================
-// 4. Completed stroke window
+// 4. Completed window
 // ============================================================
 
-// Completed peak-centered window.
-//
 // Shape: (200, 6)
 //
-// This buffer is independent of the history buffer.
-// Once a stroke is completed, its samples cannot be
-// overwritten by subsequent IMU measurements.
+// Shared by automatic stroke detection,
+// idle collection and manual recording.
 
 static float completed_window[
     WINDOW_SIZE
 ][INPUT_CHANNELS];
 
 
-// Indicates whether a completed stroke is available
+// Indicates whether a completed window is available.
 static bool window_pending = false;
 
 
-// Information corresponding to the completed window
+// Information corresponding to the completed stroke.
 static StrokeEventInfo completed_event;
 
 
@@ -122,39 +115,34 @@ static StrokeEventInfo completed_event;
 // 5. Sampling statistics
 // ============================================================
 
-// Number of valid acquired samples
 static uint32_t total_samples = 0;
 
-
-// Number of missed sampling opportunities
 static uint32_t missed_samples = 0;
 
-
-// Number of successfully completed stroke captures
 static uint32_t stroke_event_count = 0;
 
 
 // ============================================================
-// 6. Current stroke capture information
+// 6. Automatic stroke capture information
 // ============================================================
 
-// Absolute sample index of threshold crossing
+// Absolute sample index of threshold crossing.
 static uint32_t trigger_sample_index = 0;
 
 
-// Absolute sample index of maximum gyroscope peak
+// Absolute sample index of maximum gyroscope peak.
 static uint32_t peak_sample_index = 0;
 
 
-// Maximum gyroscope metric observed during capture
+// Maximum gyroscope metric observed during capture.
 static float maximum_peak = 0.0f;
 
 
-// Number of samples collected starting at trigger
+// Number of samples collected starting at trigger.
 static uint32_t captured_samples = 0;
 
 
-// Consecutive samples below rearm threshold
+// Consecutive samples below rearm threshold.
 static uint32_t quiet_samples = 0;
 
 
@@ -167,23 +155,82 @@ static bool sampling_enabled = false;
 static bool buffer_initialized = false;
 
 
-// Used to invalidate samples from old sampling sessions
+// Used to invalidate samples from old sampling sessions.
 static uint32_t sampling_generation = 0;
 
 
-// Independent IMU acquisition thread
+// Independent IMU acquisition thread.
 static rtos::Thread sampling_thread(
     osPriorityAboveNormal,
     4096
 );
 
 
-// Protect shared state and completed windows
+// Protect shared state and completed windows.
 static rtos::Mutex buffer_mutex;
 
 
 // ============================================================
-// 8. Calculate gyroscope peak metric
+// 8. Acquisition mode
+// ============================================================
+
+// Internal acquisition modes.
+//
+// Independent of OperatingMode in mode_manager.h.
+
+enum class AcquisitionMode : uint8_t
+{
+    AUTOMATIC_STROKE,
+    IDLE_COLLECTION,
+    MANUAL_PREPARATION,
+    MANUAL_RECORDING
+};
+
+static AcquisitionMode acquisition_mode =
+    AcquisitionMode::AUTOMATIC_STROKE;
+
+
+// ============================================================
+// 9. Idle collection state
+// ============================================================
+
+static uint32_t idle_sample_count = 0;
+
+
+// ============================================================
+// 10. Manual recording state
+// ============================================================
+
+// Maximum gyroscope peak observed during recording.
+static float manual_maximum_peak = 0.0f;
+
+
+// Absolute index of the selected peak.
+static uint32_t manual_peak_index = 0;
+
+
+// Number of valid samples acquired during
+// actual manual recording.
+//
+// Preparation samples are excluded.
+static uint32_t manual_recorded_samples = 0;
+
+
+// Whether at least one peak has been selected.
+//
+// Required because the first sample may have
+// a gyroscope metric equal to zero.
+static bool manual_peak_found = false;
+
+
+// Number of rows currently stored in completed_window.
+//
+// Includes pre-peak padding.
+static uint32_t manual_window_rows = 0;
+
+
+// ============================================================
+// 11. Calculate gyroscope peak metric
 // ============================================================
 
 // Input shape: (6,)
@@ -195,8 +242,7 @@ static rtos::Mutex buffer_mutex;
 // sample[4] = gy
 // sample[5] = gz
 //
-// Must be calculated from RAW IMU measurements,
-// before Z-normalization.
+// Calculated before normalization.
 
 static float get_gyro_peak(
     const float* sample
@@ -238,7 +284,7 @@ static float get_gyro_peak(
 
 
 // ============================================================
-// 9. Reset stroke detector
+// 12. Reset automatic stroke detector
 // ============================================================
 
 // Caller must hold buffer_mutex.
@@ -260,15 +306,35 @@ static void reset_capture_state()
 
 
 // ============================================================
-// 10. Insert sample into circular buffer
+// 13. Reset data collection state
+// ============================================================
+
+// Caller must hold buffer_mutex.
+
+static void reset_collection_state()
+{
+    idle_sample_count = 0;
+
+    manual_maximum_peak = 0.0f;
+
+    manual_peak_index = 0;
+
+    manual_recorded_samples = 0;
+
+    manual_peak_found = false;
+
+    manual_window_rows = 0;
+}
+
+
+// ============================================================
+// 14. Insert sample into circular buffer
 // ============================================================
 
 // Caller must hold buffer_mutex.
 //
 // Return value:
 // Absolute sample index of inserted sample.
-//
-// Sample indices start at zero.
 
 static uint32_t push_sample(
     const float* sample
@@ -278,7 +344,7 @@ static uint32_t push_sample(
         total_samples;
 
 
-    // Copy six channels
+    // Copy six channels.
     std::memcpy(
         imu_buffer[write_index],
         sample,
@@ -286,7 +352,7 @@ static uint32_t push_sample(
     );
 
 
-    // Move circular write pointer
+    // Move circular write pointer.
     write_index++;
 
     if (write_index >= IMU_BUFFER_SIZE)
@@ -295,14 +361,14 @@ static uint32_t push_sample(
     }
 
 
-    // Increase retained sample count
+    // Increase retained sample count.
     if (sample_count < IMU_BUFFER_SIZE)
     {
         sample_count++;
     }
 
 
-    // Increase absolute sample counter
+    // Increase absolute sample counter.
     total_samples++;
 
 
@@ -311,17 +377,10 @@ static uint32_t push_sample(
 
 
 // ============================================================
-// 11. Convert absolute sample index to buffer index
+// 15. Convert absolute sample index to buffer index
 // ============================================================
 
 // Caller must hold buffer_mutex.
-//
-// The newest acquired sample has index:
-//
-// total_samples - 1
-//
-// The circular write_index points to the NEXT
-// position that will be written.
 
 static uint32_t get_buffer_index(
     uint32_t absolute_index
@@ -340,46 +399,36 @@ static uint32_t get_buffer_index(
 
 
 // ============================================================
-// 12. Extract peak-centered CNN window
+// 16. Extract automatic peak-centered CNN window
 // ============================================================
 
 // Caller must hold buffer_mutex.
 //
 // Desired window:
-//
 // [peak - 100, peak + 100)
 //
-// The maximum peak is placed at row 100.
+// Maximum peak is placed at row 100.
 //
 // Output shape: (200, 6)
 
 static bool extract_peak_centered_window()
 {
-    // Do not overwrite an event that the main
-    // thread has not consumed yet.
+    // Do not overwrite an unconsumed event.
     if (window_pending)
     {
         return false;
     }
 
 
-    // --------------------------------------------------------
-    // 12.1 Calculate required sample indices
-    // --------------------------------------------------------
-
+    // Calculate required sample indices.
     uint32_t start_sample =
         peak_sample_index - PRE_PEAK_SAMPLES;
 
-
-    // Last required sample, inclusive
     uint32_t end_sample =
         peak_sample_index + POST_PEAK_SAMPLES - 1;
 
 
-    // --------------------------------------------------------
-    // 12.2 Check requested samples are available
-    // --------------------------------------------------------
-
+    // Check whether requested samples are available.
     uint32_t start_age =
         total_samples - start_sample;
 
@@ -387,33 +436,27 @@ static bool extract_peak_centered_window()
         total_samples - end_sample;
 
 
-    // The first sample must still exist in history.
     if (start_age > sample_count)
     {
         return false;
     }
 
 
-    // The last sample must already have been acquired.
-    if (end_age == 0 ||
-        end_age > sample_count)
+    if (
+        end_age == 0 ||
+        end_age > sample_count
+    )
     {
         return false;
     }
 
 
-    // --------------------------------------------------------
-    // 12.3 Convert absolute index to circular index
-    // --------------------------------------------------------
-
+    // Convert absolute index to circular index.
     uint32_t start_buffer_index =
         get_buffer_index(start_sample);
 
 
-    // --------------------------------------------------------
-    // 12.4 Determine contiguous segments
-    // --------------------------------------------------------
-
+    // Determine contiguous segments.
     uint32_t first_rows =
         IMU_BUFFER_SIZE - start_buffer_index;
 
@@ -428,32 +471,22 @@ static bool extract_peak_centered_window()
         WINDOW_SIZE - first_rows;
 
 
-    // --------------------------------------------------------
-    // 12.5 Copy first segment
-    // --------------------------------------------------------
-
+    // Copy first segment.
     std::memcpy(
         &completed_window[0][0],
-
         &imu_buffer[start_buffer_index][0],
-
         first_rows *
         INPUT_CHANNELS *
         sizeof(float)
     );
 
 
-    // --------------------------------------------------------
-    // 12.6 Copy wrapped segment, if necessary
-    // --------------------------------------------------------
-
+    // Copy wrapped segment.
     if (second_rows > 0)
     {
         std::memcpy(
             &completed_window[first_rows][0],
-
             &imu_buffer[0][0],
-
             second_rows *
             INPUT_CHANNELS *
             sizeof(float)
@@ -461,35 +494,27 @@ static bool extract_peak_centered_window()
     }
 
 
-    // --------------------------------------------------------
-    // 12.7 Store completed stroke information
-    // --------------------------------------------------------
-
+    // Store event information.
     stroke_event_count++;
 
 
     completed_event.event_id =
         stroke_event_count;
 
-
     completed_event.trigger_sample =
         trigger_sample_index;
-
 
     completed_event.peak_sample =
         peak_sample_index;
 
-
     completed_event.peak_value =
         maximum_peak;
 
-
     completed_event.capture_samples =
-        total_samples -
-        trigger_sample_index;
+        total_samples - trigger_sample_index;
 
 
-    // Publish completed window
+    // Publish completed window.
     window_pending = true;
 
 
@@ -498,7 +523,7 @@ static bool extract_peak_centered_window()
 
 
 // ============================================================
-// 13. Check post-peak sample availability
+// 17. Check post-peak sample availability
 // ============================================================
 
 // Caller must hold buffer_mutex.
@@ -516,29 +541,23 @@ static bool post_peak_samples_ready()
 
 
 // ============================================================
-// 14. Complete stroke capture
+// 18. Complete automatic stroke capture
 // ============================================================
-
-// Caller must hold buffer_mutex.
 
 static void complete_capture()
 {
-    // Store the peak-centered window.
     extract_peak_centered_window();
 
 
-    // Do not immediately allow another trigger.
-    //
-    // The detector must observe quiet motion
-    // before being armed again.
-    capture_state = CaptureState::REARMING;
+    capture_state =
+        CaptureState::REARMING;
 
     quiet_samples = 0;
 }
 
 
 // ============================================================
-// 15. Process one sample for stroke detection
+// 19. Process one sample for automatic stroke detection
 // ============================================================
 
 // Executed by the IMU sampling thread.
@@ -550,7 +569,6 @@ static void process_stroke_detection(
     uint32_t current_sample_index
 )
 {
-    // Raw gyroscope metric
     float gyro_peak =
         get_gyro_peak(sample);
 
@@ -563,20 +581,14 @@ static void process_stroke_detection(
 
         case CaptureState::WAITING:
         {
-            // Require enough historical samples.
-            //
-            // The current sample has already been inserted,
-            // so we need PRE_TRIGGER_SAMPLES + 1.
-
-            if (sample_count <
-                PRE_TRIGGER_SAMPLES + 1)
+            if (
+                sample_count <
+                PRE_TRIGGER_SAMPLES + 1
+            )
             {
                 break;
             }
 
-
-            // Do not start a new capture while an old
-            // completed window is waiting for inference.
 
             if (window_pending)
             {
@@ -584,25 +596,18 @@ static void process_stroke_detection(
             }
 
 
-            // Threshold-triggered acquisition
             if (gyro_peak >= PEAK_THRESHOLD)
             {
                 trigger_sample_index =
                     current_sample_index;
 
-
                 peak_sample_index =
                     current_sample_index;
-
 
                 maximum_peak =
                     gyro_peak;
 
-
-                // The trigger sample is counted as the
-                // first post-trigger sample.
                 captured_samples = 1;
-
 
                 capture_state =
                     CaptureState::CAPTURING;
@@ -618,14 +623,10 @@ static void process_stroke_detection(
 
         case CaptureState::CAPTURING:
         {
-            // Record the largest gyroscope peak observed
-            // during the post-trigger capture interval.
-
             if (gyro_peak > maximum_peak)
             {
                 maximum_peak =
                     gyro_peak;
-
 
                 peak_sample_index =
                     current_sample_index;
@@ -635,28 +636,17 @@ static void process_stroke_detection(
             captured_samples++;
 
 
-            // Continue acquiring until 300 samples
-            // beginning at the trigger are available.
-
-            if (captured_samples >=
-                POST_TRIGGER_SAMPLES)
+            if (
+                captured_samples >=
+                POST_TRIGGER_SAMPLES
+            )
             {
-                // Capture is complete.
-                //
-                // The maximum peak is now frozen.
-
                 if (post_peak_samples_ready())
                 {
                     complete_capture();
                 }
                 else
                 {
-                    // Maximum peak occurred too close
-                    // to the end of the capture.
-                    //
-                    // Acquire additional samples only
-                    // to complete the CNN window.
-
                     capture_state =
                         CaptureState::WAIT_POST_PEAK;
                 }
@@ -672,11 +662,6 @@ static void process_stroke_detection(
 
         case CaptureState::WAIT_POST_PEAK:
         {
-            // Do not update peak_sample_index here.
-            //
-            // The maximum peak was selected using the
-            // original 300-sample search interval.
-
             if (post_peak_samples_ready())
             {
                 complete_capture();
@@ -692,9 +677,6 @@ static void process_stroke_detection(
 
         case CaptureState::REARMING:
         {
-            // Require consecutive quiet samples before
-            // accepting another threshold crossing.
-
             if (gyro_peak < REARM_THRESHOLD)
             {
                 if (quiet_samples < REARM_SAMPLES)
@@ -723,16 +705,292 @@ static void process_stroke_detection(
 
 
 // ============================================================
-// 16. Read one raw IMU sample
+// 20. Process one idle sample
+// ============================================================
+
+// Caller must hold buffer_mutex.
+//
+// Collect 200 valid IMU samples directly into
+// completed_window.
+//
+// No gyroscope threshold.
+//
+// Missed readings do not reset idle_sample_count.
+//
+// The acquisition state determines the idle label.
+
+static void process_idle_sample(
+    const float* sample
+)
+{
+    // Preserve completed window until consumed.
+    if (window_pending)
+    {
+        return;
+    }
+
+
+    // Copy raw IMU sample: (6,)
+    std::memcpy(
+        completed_window[idle_sample_count],
+        sample,
+        INPUT_CHANNELS * sizeof(float)
+    );
+
+
+    idle_sample_count++;
+
+
+    // Publish one complete idle window: (200, 6).
+    if (idle_sample_count >= WINDOW_SIZE)
+    {
+        window_pending = true;
+
+        idle_sample_count = 0;
+    }
+}
+
+
+// ============================================================
+// 21. Store manual peak history with pre-peak padding
+// ============================================================
+
+// Caller must hold buffer_mutex.
+//
+// Output:
+//
+// completed_window[0:100] = pre-peak samples
+// completed_window[100]   = peak sample
+//
+// If fewer than 100 pre-peak samples exist,
+// repeat the earliest recorded sample.
+//
+// Preparation samples are excluded.
+
+static void store_manual_peak_history(
+    uint32_t current_sample_index
+)
+{
+    // Number of recorded samples before this peak.
+    //
+    // manual_recorded_samples already includes
+    // the current peak sample.
+
+    uint32_t available_pre_peak =
+        manual_recorded_samples - 1;
+
+
+    // At most 100 pre-peak samples are required.
+    if (
+        available_pre_peak >
+        PRE_PEAK_SAMPLES
+    )
+    {
+        available_pre_peak =
+            PRE_PEAK_SAMPLES;
+    }
+
+
+    // Ensure requested samples are retained
+    // inside the circular history buffer.
+
+    uint32_t available_history =
+        sample_count - 1;
+
+
+    if (
+        available_pre_peak >
+        available_history
+    )
+    {
+        available_pre_peak =
+            available_history;
+    }
+
+
+    // Number of missing pre-peak samples.
+    uint32_t padding_rows =
+        PRE_PEAK_SAMPLES -
+        available_pre_peak;
+
+
+    // Absolute index of earliest available sample.
+    uint32_t start_sample =
+        current_sample_index -
+        available_pre_peak;
+
+
+    uint32_t first_buffer_index =
+        get_buffer_index(start_sample);
+
+
+    // --------------------------------------------------------
+    // 21.1 Pad missing pre-peak samples
+    // --------------------------------------------------------
+    //
+    // Repeat the earliest available sample.
+    //
+    // Shape of each row: (6,)
+
+    for (
+        uint32_t row = 0;
+        row < padding_rows;
+        row++
+    )
+    {
+        std::memcpy(
+            completed_window[row],
+            imu_buffer[first_buffer_index],
+            INPUT_CHANNELS * sizeof(float)
+        );
+    }
+
+
+    // --------------------------------------------------------
+    // 21.2 Copy available pre-peak samples and peak
+    // --------------------------------------------------------
+
+    for (
+        uint32_t row = 0;
+        row <= available_pre_peak;
+        row++
+    )
+    {
+        uint32_t absolute_index =
+            start_sample + row;
+
+
+        uint32_t buffer_index =
+            get_buffer_index(
+                absolute_index
+            );
+
+
+        uint32_t output_row =
+            padding_rows + row;
+
+
+        std::memcpy(
+            completed_window[output_row],
+            imu_buffer[buffer_index],
+            INPUT_CHANNELS * sizeof(float)
+        );
+    }
+
+
+    // The peak is always at row 100.
+    //
+    // Rows 0 through 100 have been filled.
+    //
+    // Includes pre-peak padding.
+
+    manual_window_rows =
+        PRE_PEAK_SAMPLES + 1;
+}
+
+
+// ============================================================
+// 22. Process one manual recording sample
+// ============================================================
+
+// Caller must hold buffer_mutex.
+//
+// No minimum peak threshold.
+//
+// Continue searching for the largest gyroscope
+// peak until the user stops recording.
+//
+// Every time a larger peak is observed, replace
+// the previous candidate window.
+
+static void process_manual_recording(
+    const float* sample,
+    uint32_t current_sample_index
+)
+{
+    // Count actual recorded samples.
+    //
+    // Preparation samples never reach this function.
+
+    manual_recorded_samples++;
+
+
+    float gyro_peak =
+        get_gyro_peak(sample);
+
+
+    // --------------------------------------------------------
+    // 22.1 Detect the first or a new maximum peak
+    // --------------------------------------------------------
+
+    if (
+        !manual_peak_found ||
+        gyro_peak > manual_maximum_peak
+    )
+    {
+        manual_peak_found = true;
+
+        manual_maximum_peak =
+            gyro_peak;
+
+        manual_peak_index =
+            current_sample_index;
+
+
+        // Copy available pre-peak samples.
+        //
+        // Pad missing pre-peak rows.
+        //
+        // Store peak at row 100.
+
+        store_manual_peak_history(
+            current_sample_index
+        );
+
+
+        return;
+    }
+
+
+    // --------------------------------------------------------
+    // 22.2 Collect post-peak samples
+    // --------------------------------------------------------
+
+    if (manual_window_rows < WINDOW_SIZE)
+    {
+        std::memcpy(
+            completed_window[manual_window_rows],
+            sample,
+            INPUT_CHANNELS * sizeof(float)
+        );
+
+
+        manual_window_rows++;
+    }
+
+
+    // Once manual_window_rows == WINDOW_SIZE,
+    // the complete candidate window is retained.
+    //
+    // Continue monitoring for larger peaks.
+    //
+    // A larger peak replaces the previous window.
+}
+
+
+// ============================================================
+// 23. Read one raw IMU sample
 // ============================================================
 
 static bool read_imu_sample(
     float* sample
 )
 {
-    // Require both accelerometer and gyroscope data
-    if (!IMU.accelerationAvailable() ||
-        !IMU.gyroscopeAvailable())
+    // Require accelerometer and gyroscope data.
+    if (
+        !IMU.accelerationAvailable() ||
+        !IMU.gyroscopeAvailable()
+    )
     {
         return false;
     }
@@ -754,17 +1012,21 @@ static bool read_imu_sample(
         );
 
 
-    if (accel_ok != 1 ||
-        gyro_ok != 1)
+    if (
+        accel_ok != 1 ||
+        gyro_ok != 1
+    )
     {
         return false;
     }
 
 
-    // Validate numerical values
-    for (int c = 0;
-         c < INPUT_CHANNELS;
-         c++)
+    // Validate numerical values.
+    for (
+        int c = 0;
+        c < INPUT_CHANNELS;
+        c++
+    )
     {
         if (!std::isfinite(sample[c]))
         {
@@ -778,7 +1040,7 @@ static bool read_imu_sample(
 
 
 // ============================================================
-// 17. Independent IMU sampling thread
+// 24. Independent IMU sampling thread
 // ============================================================
 
 static void imu_sampling_task()
@@ -797,7 +1059,7 @@ static void imu_sampling_task()
     while (true)
     {
         // ----------------------------------------------------
-        // 17.1 Read sampling state
+        // 24.1 Read sampling state
         // ----------------------------------------------------
 
         buffer_mutex.lock();
@@ -815,7 +1077,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.2 Sampling disabled
+        // 24.2 Sampling disabled
         // ----------------------------------------------------
 
         if (!enabled)
@@ -834,7 +1096,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.3 Detect new sampling session
+        // 24.3 Detect new sampling session
         // ----------------------------------------------------
 
         if (generation != local_generation)
@@ -849,7 +1111,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.4 Check sampling interval
+        // 24.4 Check sampling interval
         // ----------------------------------------------------
 
         uint32_t now =
@@ -872,7 +1134,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.5 Maintain nominal sampling timeline
+        // 24.5 Maintain nominal sampling timeline
         // ----------------------------------------------------
 
         uint32_t periods =
@@ -885,7 +1147,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.6 Read raw IMU measurements
+        // 24.6 Read raw IMU measurements
         // ----------------------------------------------------
 
         bool valid_sample =
@@ -893,7 +1155,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.7 Update circular buffer and stroke detector
+        // 24.7 Update circular buffer
         // ----------------------------------------------------
 
         buffer_mutex.lock();
@@ -904,7 +1166,12 @@ static void imu_sampling_task()
             sampling_generation == generation
         )
         {
-            // Account for delayed sampling
+            // Account for delayed sampling.
+            //
+            // MODIFIED:
+            // Only update missed-sample statistics.
+            // Do not reset idle_sample_count.
+
             if (periods > 1)
             {
                 missed_samples +=
@@ -914,19 +1181,59 @@ static void imu_sampling_task()
 
             if (valid_sample)
             {
-                // Insert sample into circular history
+                // Insert valid sample into circular history.
+
                 uint32_t sample_index =
                     push_sample(sample);
 
 
-                // Run stroke detection for every valid sample
-                process_stroke_detection(
-                    sample,
-                    sample_index
-                );
+                switch (acquisition_mode)
+                {
+                    // Automatic stroke detection.
+                    case AcquisitionMode::AUTOMATIC_STROKE:
+
+                        process_stroke_detection(
+                            sample,
+                            sample_index
+                        );
+
+                        break;
+
+
+                    // Idle data collection.
+                    case AcquisitionMode::IDLE_COLLECTION:
+
+                        process_idle_sample(
+                            sample
+                        );
+
+                        break;
+
+
+                    // Preparation samples do not participate
+                    // in manual recording.
+                    case AcquisitionMode::MANUAL_PREPARATION:
+
+                        break;
+
+
+                    // Manual stroke recording.
+                    case AcquisitionMode::MANUAL_RECORDING:
+
+                        process_manual_recording(
+                            sample,
+                            sample_index
+                        );
+
+                        break;
+                }
             }
             else
             {
+                // MODIFIED:
+                // Record the missed sample without
+                // discarding previously collected idle data.
+
                 missed_samples++;
             }
         }
@@ -936,7 +1243,7 @@ static void imu_sampling_task()
 
 
         // ----------------------------------------------------
-        // 17.8 Allow other threads to execute
+        // 24.8 Allow other threads to execute
         // ----------------------------------------------------
 
         rtos::ThisThread::sleep_for(
@@ -947,7 +1254,7 @@ static void imu_sampling_task()
 
 
 // ============================================================
-// 18. Initialize IMU buffer
+// 25. Initialize IMU buffer
 // ============================================================
 
 bool initialize_imu_buffer()
@@ -958,14 +1265,14 @@ bool initialize_imu_buffer()
     }
 
 
-    // Initialize IMU hardware
+    // Initialize IMU hardware.
     if (!IMU.begin())
     {
         return false;
     }
 
 
-    // Start acquisition thread
+    // Start acquisition thread.
     osStatus status =
         sampling_thread.start(
             imu_sampling_task
@@ -986,7 +1293,61 @@ bool initialize_imu_buffer()
 
 
 // ============================================================
-// 19. Start IMU sampling
+// 26. Start an acquisition session
+// ============================================================
+
+// Caller must hold buffer_mutex.
+
+static void start_sampling_session(
+    AcquisitionMode mode
+)
+{
+    // Reset circular history.
+    write_index = 0;
+
+    sample_count = 0;
+
+
+    // Reset statistics.
+    total_samples = 0;
+
+    missed_samples = 0;
+
+    stroke_event_count = 0;
+
+
+    // Reset completed event.
+    window_pending = false;
+
+
+    std::memset(
+        &completed_event,
+        0,
+        sizeof(completed_event)
+    );
+
+
+    // Reset automatic detector.
+    reset_capture_state();
+
+
+    // Reset data collection state.
+    reset_collection_state();
+
+
+    // Select acquisition behavior.
+    acquisition_mode = mode;
+
+
+    // Start new acquisition session.
+    sampling_generation++;
+
+    sampling_enabled = true;
+}
+
+
+// ============================================================
+// 27. Start automatic IMU sampling
 // ============================================================
 
 void start_imu_sampling()
@@ -1000,39 +1361,9 @@ void start_imu_sampling()
     buffer_mutex.lock();
 
 
-    // Reset circular history
-    write_index = 0;
-
-    sample_count = 0;
-
-
-    // Reset statistics
-    total_samples = 0;
-
-    missed_samples = 0;
-
-    stroke_event_count = 0;
-
-
-    // Reset completed event
-    window_pending = false;
-
-
-    std::memset(
-        &completed_event,
-        0,
-        sizeof(completed_event)
+    start_sampling_session(
+        AcquisitionMode::AUTOMATIC_STROKE
     );
-
-
-    // Reset stroke detector
-    reset_capture_state();
-
-
-    // Start new acquisition session
-    sampling_generation++;
-
-    sampling_enabled = true;
 
 
     buffer_mutex.unlock();
@@ -1040,7 +1371,7 @@ void start_imu_sampling()
 
 
 // ============================================================
-// 20. Stop IMU sampling
+// 28. Stop IMU sampling
 // ============================================================
 
 void stop_imu_sampling()
@@ -1051,27 +1382,25 @@ void stop_imu_sampling()
     sampling_enabled = false;
 
 
-    // Invalidate pending sample acquisitions
+    // Invalidate pending sample acquisitions.
     sampling_generation++;
 
 
-    // Discard pending stroke
+    // Discard pending window.
     window_pending = false;
 
 
     reset_capture_state();
 
+    reset_collection_state();
+
 
     buffer_mutex.unlock();
-
-
-    // The acquisition thread remains alive.
-    // It becomes inactive until restarted.
 }
 
 
 // ============================================================
-// 21. Check completed window availability
+// 29. Check completed inference window availability
 // ============================================================
 
 bool imu_buffer_ready()
@@ -1080,7 +1409,11 @@ bool imu_buffer_ready()
 
 
     bool ready =
-        sampling_enabled &&
+        sampling_enabled
+        &&
+        acquisition_mode ==
+            AcquisitionMode::AUTOMATIC_STROKE
+        &&
         window_pending;
 
 
@@ -1092,7 +1425,7 @@ bool imu_buffer_ready()
 
 
 // ============================================================
-// 22. Get total acquired samples
+// 30. Get total acquired samples
 // ============================================================
 
 uint32_t get_total_imu_samples()
@@ -1112,7 +1445,7 @@ uint32_t get_total_imu_samples()
 
 
 // ============================================================
-// 23. Get total missed samples
+// 31. Get total missed samples
 // ============================================================
 
 uint32_t get_missed_imu_samples()
@@ -1132,14 +1465,12 @@ uint32_t get_missed_imu_samples()
 
 
 // ============================================================
-// 24. Retrieve completed stroke window
+// 32. Retrieve completed automatic stroke window
 // ============================================================
 
 // Output shape: (200, 6)
 //
 // Flattened shape: (1200,)
-//
-// The window is returned only once.
 
 bool get_inference_window(
     float* output,
@@ -1155,9 +1486,14 @@ bool get_inference_window(
     buffer_mutex.lock();
 
 
-    // Check whether a completed stroke is available
-    if (!sampling_enabled ||
-        !window_pending)
+    if (
+        !sampling_enabled
+        ||
+        acquisition_mode !=
+            AcquisitionMode::AUTOMATIC_STROKE
+        ||
+        !window_pending
+    )
     {
         buffer_mutex.unlock();
 
@@ -1165,19 +1501,17 @@ bool get_inference_window(
     }
 
 
-    // Copy completed window to CNN input
+    // Copy completed window.
     std::memcpy(
         output,
-
         &completed_window[0][0],
-
         WINDOW_SIZE *
         INPUT_CHANNELS *
         sizeof(float)
     );
 
 
-    // Optional event diagnostics
+    // Optional event diagnostics.
     if (event_info != nullptr)
     {
         *event_info =
@@ -1186,8 +1520,6 @@ bool get_inference_window(
 
 
     // Mark event as consumed.
-    //
-    // Prevent repeated inference of the same stroke.
     window_pending = false;
 
 
@@ -1199,7 +1531,7 @@ bool get_inference_window(
 
 
 // ============================================================
-// 25. Preserve original public interface
+// 33. Preserve original public interface
 // ============================================================
 
 bool get_inference_window(
@@ -1210,4 +1542,304 @@ bool get_inference_window(
         output,
         nullptr
     );
+}
+
+
+// ============================================================
+// 34. Start idle sampling
+// ============================================================
+
+bool start_idle_sampling()
+{
+    if (!buffer_initialized)
+    {
+        return false;
+    }
+
+
+    buffer_mutex.lock();
+
+
+    start_sampling_session(
+        AcquisitionMode::IDLE_COLLECTION
+    );
+
+
+    buffer_mutex.unlock();
+
+
+    return true;
+}
+
+
+// ============================================================
+// 35. Retrieve one completed idle window
+// ============================================================
+
+// Output shape: (200, 6)
+
+bool get_idle_window(
+    float* output
+)
+{
+    if (output == nullptr)
+    {
+        return false;
+    }
+
+
+    buffer_mutex.lock();
+
+
+    if (
+        !sampling_enabled
+        ||
+        acquisition_mode !=
+            AcquisitionMode::IDLE_COLLECTION
+        ||
+        !window_pending
+    )
+    {
+        buffer_mutex.unlock();
+
+        return false;
+    }
+
+
+    std::memcpy(
+        output,
+        &completed_window[0][0],
+        WINDOW_SIZE *
+        INPUT_CHANNELS *
+        sizeof(float)
+    );
+
+
+    // Allow collection of next idle window.
+    window_pending = false;
+
+
+    buffer_mutex.unlock();
+
+
+    return true;
+}
+
+
+// ============================================================
+// 36. Prepare manual stroke recording
+// ============================================================
+
+// Called at the beginning of the two-second
+// preparation period.
+//
+// Preparation samples are not used in the
+// manually recorded CNN window.
+
+bool prepare_manual_recording()
+{
+    if (!buffer_initialized)
+    {
+        return false;
+    }
+
+
+    buffer_mutex.lock();
+
+
+    start_sampling_session(
+        AcquisitionMode::MANUAL_PREPARATION
+    );
+
+
+    buffer_mutex.unlock();
+
+
+    return true;
+}
+
+
+// ============================================================
+// 37. Start manual stroke recording
+// ============================================================
+
+// Called after the two-second preparation period.
+//
+// Reset the history so that preparation samples
+// cannot enter the manually recorded window.
+
+bool start_manual_recording()
+{
+    buffer_mutex.lock();
+
+
+    if (
+        !sampling_enabled
+        ||
+        acquisition_mode !=
+            AcquisitionMode::MANUAL_PREPARATION
+    )
+    {
+        buffer_mutex.unlock();
+
+        return false;
+    }
+
+
+    // Start a new sampling session.
+    //
+    // Reset:
+    // - circular history
+    // - recording sample count
+    // - maximum peak
+    // - candidate window state
+    //
+    // Also invalidates any in-flight
+    // preparation sample.
+
+    start_sampling_session(
+        AcquisitionMode::MANUAL_RECORDING
+    );
+
+
+    buffer_mutex.unlock();
+
+
+    return true;
+}
+
+
+// ============================================================
+// 38. Finish manual stroke recording
+// ============================================================
+
+// Called when the user presses the recording button.
+//
+// Output shape: (200, 6)
+//
+// Data acceptance requirement:
+//
+// At least WINDOW_SIZE valid recorded samples.
+//
+// No minimum peak threshold.
+//
+// Missing pre-peak samples have already been padded
+// by store_manual_peak_history().
+//
+// Missing post-peak samples are padded here.
+
+bool finish_manual_recording(
+    float* output
+)
+{
+    buffer_mutex.lock();
+
+
+    // Check whether manual recording is active.
+    if (
+        !sampling_enabled
+        ||
+        acquisition_mode !=
+            AcquisitionMode::MANUAL_RECORDING
+    )
+    {
+        buffer_mutex.unlock();
+
+        return false;
+    }
+
+
+    // Stop sampling.
+    sampling_enabled = false;
+
+    sampling_generation++;
+
+
+    // --------------------------------------------------------
+    // 38.1 Check recording length
+    // --------------------------------------------------------
+    //
+    // No motion or peak threshold validation.
+    //
+    // manual_peak_found is guaranteed after receiving
+    // the first valid sample. The check is defensive.
+
+    bool valid_recording =
+        output != nullptr
+        &&
+        manual_recorded_samples >= WINDOW_SIZE
+        &&
+        manual_peak_found;
+
+
+    if (valid_recording)
+    {
+        // ----------------------------------------------------
+        // 38.2 Pad missing post-peak samples
+        // ----------------------------------------------------
+        //
+        // Repeat the last available sample until
+        // the candidate window contains 200 rows.
+        //
+        // The peak position remains at index 100.
+
+        if (manual_window_rows < WINDOW_SIZE)
+        {
+            uint32_t last_valid_row =
+                manual_window_rows - 1;
+
+
+            for (
+                uint32_t row = manual_window_rows;
+                row < WINDOW_SIZE;
+                row++
+            )
+            {
+                std::memcpy(
+                    completed_window[row],
+                    completed_window[last_valid_row],
+                    INPUT_CHANNELS * sizeof(float)
+                );
+            }
+
+
+            manual_window_rows =
+                WINDOW_SIZE;
+        }
+
+
+        // ----------------------------------------------------
+        // 38.3 Copy completed CNN input window
+        // ----------------------------------------------------
+        //
+        // Output shape: (200, 6)
+        //
+        // The samples remain RAW.
+        // Normalization is performed before training.
+
+        std::memcpy(
+            output,
+            &completed_window[0][0],
+            WINDOW_SIZE *
+            INPUT_CHANNELS *
+            sizeof(float)
+        );
+    }
+
+
+    // --------------------------------------------------------
+    // 38.4 Reset recording state
+    // --------------------------------------------------------
+
+    window_pending = false;
+
+    reset_capture_state();
+
+    reset_collection_state();
+
+
+    buffer_mutex.unlock();
+
+
+    return valid_recording;
 }

@@ -5,6 +5,7 @@
 extern void initializeShield();
 extern bool readShieldButton();
 
+
 // ============================================================
 // 1. Configuration
 // ============================================================
@@ -31,6 +32,9 @@ static OperatingMode current_mode =
 static uint8_t click_count = 0;
 
 static uint32_t last_click_time = 0;
+
+// NEW: Store single-click or double-click event
+static ButtonEvent pending_event = ButtonEvent::NONE;
 
 
 // ============================================================
@@ -97,6 +101,9 @@ void initialize_mode_manager()
 
     last_click_time = 0;
 
+    // NEW: Reset pending button event
+    pending_event = ButtonEvent::NONE;
+
     // Display initial operating mode
     update_mode_led();
 }
@@ -124,6 +131,9 @@ void set_mode(OperatingMode mode)
     click_count = 0;
 
     last_click_time = 0;
+
+    // NEW: Clear events from the previous mode
+    pending_event = ButtonEvent::NONE;
 
     // Update LED only when changing mode
     update_mode_led();
@@ -168,7 +178,7 @@ void switch_mode()
 
 
 // ============================================================
-// 9. Detect triple click
+// 9. Detect single, double and triple clicks
 // ============================================================
 
 void update_mode_manager()
@@ -176,13 +186,69 @@ void update_mode_manager()
     uint32_t now = millis();
 
     // --------------------------------------------------------
-    // 9.1 Reset expired click sequence
+    // 9.1 Process completed click sequence
+    // --------------------------------------------------------
+    //
+    // Wait until no additional click is detected
+    // within CLICK_TIMEOUT_MS.
+    //
+    // 1 click:  Data collection action
+    // 2 clicks: Continual learning action
+    // 3 clicks: Switch operating mode
     // --------------------------------------------------------
 
     if (click_count > 0 &&
         now - last_click_time >= CLICK_TIMEOUT_MS)
     {
+        // Preserve the completed click count
+        uint8_t completed_clicks = click_count;
+
+        // Reset click sequence
         click_count = 0;
+
+        last_click_time = 0;
+
+
+        // ----------------------------------------------------
+        // Single click
+        // ----------------------------------------------------
+
+        if (completed_clicks == 1)
+        {
+            if (current_mode ==
+                OperatingMode::DATA_COLLECTION)
+            {
+                pending_event =
+                    ButtonEvent::SINGLE_CLICK;
+            }
+        }
+
+
+        // ----------------------------------------------------
+        // Double click
+        // ----------------------------------------------------
+
+        else if (completed_clicks == 2)
+        {
+            if (current_mode ==
+                OperatingMode::DATA_COLLECTION)
+            {
+                pending_event =
+                    ButtonEvent::DOUBLE_CLICK;
+            }
+        }
+
+
+        // ----------------------------------------------------
+        // Triple click
+        // ----------------------------------------------------
+
+        else if (completed_clicks == MODE_SWITCH_CLICKS)
+        {
+            switch_mode();
+        }
+
+        // More than three clicks: ignore sequence.
     }
 
 
@@ -193,21 +259,33 @@ void update_mode_manager()
     // Reuse the working TinyML Shield interface
     if (readShieldButton())
     {
-        click_count++;
+        // Count up to four clicks.
+        // Four indicates an unsupported click sequence.
+        if (click_count < 4)
+        {
+            click_count++;
+        }
 
         last_click_time = millis();
-
-
-
-        // ----------------------------------------------------
-        // 9.3 Switch mode after three clicks
-        // ----------------------------------------------------
-
-        if (click_count >= MODE_SWITCH_CLICKS)
-        {
-            switch_mode();
-
-
-        }
     }
+}
+
+
+// ============================================================
+// 10. Retrieve pending button event
+// ============================================================
+//
+// Return the event once and then clear it.
+//
+// This prevents the same event from being processed
+// repeatedly inside ArduinoCNN.ino.
+// ============================================================
+
+ButtonEvent get_button_event()
+{
+    ButtonEvent event = pending_event;
+
+    pending_event = ButtonEvent::NONE;
+
+    return event;
 }

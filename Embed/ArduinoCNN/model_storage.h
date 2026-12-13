@@ -16,5 +16,6 @@ bool load_model(
     float* mean,
     float* variance
 );
+bool erase_model();
 
 #endif

@@ -1,126 +1,150 @@
 from pathlib import Path
+import sys
 
 import numpy as np
-
-from arduino_client import ArduinoClient
 
 
 # ============================================================
 # 1. Configuration
 # ============================================================
 
-PORT = None                     # Automatically detect Arduino
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-NUM_PARAMS = 1148
-INPUT_CHANNELS = 6
-WINDOW_SIZE = 200
-NUM_CLASSES = 4
-
-# Retrieve weights after initialization to verify transfer
-VERIFY_WEIGHTS = True
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
-# ============================================================
-# 2. Directory configuration
-# ============================================================
-
-TEST_DIR = Path(__file__).resolve().parent
-
-MODEL_DIR = (
-    TEST_DIR
-    / "results"
-    / "trained_model"
+from federated_learning.shared.arduino_client import (
+    ArduinoClient,
+    NUM_PARAMS,
+    INPUT_CHANNELS,
 )
 
 
+# Automatically detect Arduino serial port.
+PORT = None
+
+
+# Directory containing the trained model.
+# Modify this path to your actual model directory.
+# federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model
+MODEL_DIR = Path(
+    r"E:\Github\racket-ai_branch\racket-ai\federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model"
+)
+
+
+# Model filenames.
+WEIGHTS_FILE = "weights.bin"
+MEAN_FILE = "mean.bin"
+VARIANCE_FILE = "variance.bin"
+
+
+# Verify weights after uploading.
+VERIFY_WEIGHTS = True
+
+
+# Save uploaded model into Arduino flash.
+SAVE_MODEL_TO_FLASH = True
+
+
 # ============================================================
-# 3. Load trained model from PC
+# 2. Load trained model
 # ============================================================
 
-def load_model():
+def load_trained_model():
 
-    # CNN parameters: (1148,)
     weights = np.fromfile(
-        MODEL_DIR / "weights.bin",
+        MODEL_DIR / WEIGHTS_FILE,
         dtype="<f4"
     )
 
-    # Normalization mean: (6,)
     mean = np.fromfile(
-        MODEL_DIR / "mean.bin",
+        MODEL_DIR / MEAN_FILE,
         dtype="<f4"
     )
 
-    # Normalization variance: (6,)
     variance = np.fromfile(
-        MODEL_DIR / "variance.bin",
+        MODEL_DIR / VARIANCE_FILE,
         dtype="<f4"
     )
 
-
-    # --------------------------------------------------------
-    # 3.1 Validate dimensions
-    # --------------------------------------------------------
-
+    # Validate model dimensions.
     if weights.size != NUM_PARAMS:
-
         raise ValueError(
             f"Expected {NUM_PARAMS} weights, "
             f"received {weights.size}"
         )
 
     if mean.size != INPUT_CHANNELS:
-
         raise ValueError("Invalid mean dimensions")
 
     if variance.size != INPUT_CHANNELS:
-
         raise ValueError("Invalid variance dimensions")
 
-
-    # --------------------------------------------------------
-    # 3.2 Validate numerical values
-    # --------------------------------------------------------
-
+    # Validate numerical values.
     if not np.all(np.isfinite(weights)):
-
-        raise ValueError("Invalid model weights")
+        raise ValueError("Non-finite model weights")
 
     if not np.all(np.isfinite(mean)):
-
-        raise ValueError("Invalid normalization mean")
+        raise ValueError("Non-finite normalization mean")
 
     if not np.all(np.isfinite(variance)):
+        raise ValueError("Non-finite normalization variance")
 
-        raise ValueError("Invalid normalization variance")
-
-    if not np.all(variance >= 0):
-
-        raise ValueError("Negative variance detected")
-
-
-    # --------------------------------------------------------
-    # 3.3 Print model information
-    # --------------------------------------------------------
+    if np.any(variance < 0):
+        raise ValueError("Negative normalization variance")
 
     print("\nMODEL INFORMATION")
     print("-" * 60)
 
     print("Model directory:", MODEL_DIR)
+    print("Weights shape:", weights.shape)
+    print("Mean shape:", mean.shape)
+    print("Variance shape:", variance.shape)
 
-    print("Number of weights:", weights.size)
-
-    print("First five weights:", weights[:5])
-
-    print("Weight norm:", np.linalg.norm(weights))
-
+    print("First weight:", weights[0])
     print("Mean:", mean)
-
     print("Variance:", variance)
-
-    print("Model size:", weights.nbytes, "bytes")
+    print("Standard deviation:", np.sqrt(variance))
 
     return weights, mean, variance
+
+
+# ============================================================
+# 3. Verify uploaded weights
+# ============================================================
+
+def verify_uploaded_weights(device, expected_weights):
+
+    print("\nVERIFYING UPLOADED WEIGHTS")
+    print("-" * 60)
+
+    received_weights = np.asarray(
+        device.get_weights(),
+        dtype="<f4"
+    ).reshape(-1)
+
+    if received_weights.shape != expected_weights.shape:
+        raise RuntimeError(
+            "Received weight dimensions do not match"
+        )
+
+    max_error = np.max(
+        np.abs(received_weights - expected_weights)
+    )
+
+    print("Received weights:", received_weights.size)
+    print("Maximum absolute error:", max_error)
+
+    if not np.array_equal(
+        received_weights,
+        expected_weights
+    ):
+        raise RuntimeError(
+            "Uploaded model verification failed"
+        )
+
+    print("Weight verification successful")
 
 
 # ============================================================
@@ -129,36 +153,24 @@ def load_model():
 
 def main():
 
-    print("=" * 70)
+    weights, mean, variance = load_trained_model()
 
-    print("RESTORE TRAINED MODEL TO ARDUINO")
-
-    print("=" * 70)
-
-
-    # --------------------------------------------------------
-    # 4.1 Load pretrained model
-    # --------------------------------------------------------
-
-    weights, mean, variance = load_model()
-
-
-    # --------------------------------------------------------
-    # 4.2 Connect to Arduino
-    # --------------------------------------------------------
-
-    device = ArduinoClient(port=PORT)
+    device = None
 
     try:
 
         # ----------------------------------------------------
-        # 4.3 Initialize Arduino with pretrained weights
-        #
-        # No training is performed.
-        # Adam optimizer states are reset.
+        # 4.1 Connect to Arduino
         # ----------------------------------------------------
 
-        print("\nTransferring trained model to Arduino...")
+        device = ArduinoClient(port=PORT)
+
+        # ----------------------------------------------------
+        # 4.2 Upload pretrained model
+        # ----------------------------------------------------
+
+        print("\nUPLOADING PRETRAINED MODEL")
+        print("-" * 60)
 
         device.initialize_model(
             weights,
@@ -166,66 +178,54 @@ def main():
             variance
         )
 
-        print("Model initialization: SUCCESS")
-
+        print("Model initialized successfully")
 
         # ----------------------------------------------------
-        # 4.4 Optional weight verification
+        # 4.3 Verify uploaded weights
         # ----------------------------------------------------
 
         if VERIFY_WEIGHTS:
 
-            print("\nVerifying model weights...")
-
-            received_weights = device.get_weights()
-
-            np.testing.assert_array_equal(
-                weights,
-                received_weights
+            verify_uploaded_weights(
+                device,
+                weights
             )
 
-            print("Weight verification: PASSED")
-
-            print(
-                "Arduino first five weights:",
-                received_weights[:5]
-            )
-
-
         # ----------------------------------------------------
-        # 4.5 Final summary
+        # 4.4 Save model into flash
         # ----------------------------------------------------
 
-        print("\n" + "=" * 70)
+        if SAVE_MODEL_TO_FLASH:
 
-        print("MODEL RESTORED TO ARDUINO RAM")
+            print("\nSAVING MODEL TO FLASH")
+            print("-" * 60)
 
-        print("=" * 70)
+            device.save_model()
 
-        print("No retraining required.")
+            print("Model saved successfully")
 
-        print("Keep Arduino powered.")
+        # ----------------------------------------------------
+        # 4.5 Report completion
+        # ----------------------------------------------------
 
-        print("The model is not yet verified in flash.")
+        print("\nMODEL UPLOAD COMPLETED")
+        print("-" * 60)
 
-        print("Open Serial Monitor after USB is released.")
+        print("Arduino port:", device.port)
+        print("Number of parameters:", NUM_PARAMS)
+        print("Flash saving:", SAVE_MODEL_TO_FLASH)
 
+        print("\nYou can now disconnect the PC.")
         print("Triple-click to enter live inference.")
-
-        print("Check the flash saving diagnostics.")
-
 
     finally:
 
-        # Release USB serial port
-        device.close()
+        if device is not None:
 
-        print("\nUSB serial connection closed.")
+            device.close()
 
+            print("Serial connection closed")
 
-# ============================================================
-# 5. Entry point
-# ============================================================
 
 if __name__ == "__main__":
 

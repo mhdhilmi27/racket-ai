@@ -237,6 +237,9 @@ def main(argv=None):
         metadata["port"] = device.port
         device.initialize_model(initial_weights, mean, variance)
 
+        # Initialize Bluetooth and enable federated learning.
+        device.enable_fl()
+
         # Initial validation before Round 1
         init_val, expected_step, init_records = run_epoch(
             device, X_val, y_val, expected_step, rng,
@@ -295,6 +298,8 @@ def main(argv=None):
         final_weights.astype("<f4").tofile(result_dir / "global_weights.bin")
         metadata["status"] = "completed"
         metadata["test_metrics"] = test_metrics
+        # Disable federated learning after synchronization.
+        device.disable_fl()
 
         print(
             f"\n[Client {args.client_id}] COMPLETED | "

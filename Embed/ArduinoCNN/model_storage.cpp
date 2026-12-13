@@ -6,6 +6,7 @@
 #include "FlashIAPBlockDevice.h"
 #include "TDBStore.h"
 #include "kv_config.h"
+#include "mbed_error.h"
 
 #include <cmath>
 #include <cstring>
@@ -1148,6 +1149,159 @@ bool load_model(
 
 
     print_message("FLASH_LOAD_SUCCESS");
+
+    return true;
+}
+
+
+// ============================================================
+// 13. Delete model from dedicated flash
+// ============================================================
+
+// Remove only the stored racket_model record.
+//
+// Do not erase the entire flash partition.
+//
+// Returns true if the model has been deleted
+// or does not already exist.
+//
+// This function does not modify the active CNN
+// weights or application state.
+
+bool erase_model()
+{
+    print_message("FLASH_ERASE_STARTED");
+
+
+    // --------------------------------------------------------
+    // 13.1 Initialize dedicated storage
+    // --------------------------------------------------------
+
+    if (!initialize_model_storage())
+    {
+        print_message(
+            "FLASH_ERASE_INIT_FAILED"
+        );
+
+        return false;
+    }
+
+
+    // --------------------------------------------------------
+    // 13.2 Remove stored model record
+    // --------------------------------------------------------
+
+    uint32_t start = millis();
+
+
+    int result =
+        model_store.remove(MODEL_KEY);
+
+
+    uint32_t elapsed =
+        millis() - start;
+
+
+    print_result(
+        "FLASH_ERASE_RESULT",
+        result
+    );
+
+
+    if (Serial)
+    {
+        Serial.print("FLASH_ERASE_TIME_MS,");
+
+        Serial.println(elapsed);
+    }
+
+
+    // --------------------------------------------------------
+    // 13.3 Validate deletion result
+    // --------------------------------------------------------
+
+    if (result == MBED_ERROR_ITEM_NOT_FOUND)
+    {
+        // The model was already absent.
+        // This is not considered a failure.
+
+        print_message(
+            "FLASH_ERASE_ALREADY_EMPTY"
+        );
+    }
+    else if (result != 0)
+    {
+        print_message(
+            "FLASH_ERASE_FAILED"
+        );
+
+        return false;
+    }
+
+
+    // --------------------------------------------------------
+    // 13.4 Verify that the record no longer exists
+    // --------------------------------------------------------
+
+    print_message(
+        "FLASH_ERASE_VERIFY_STARTED"
+    );
+
+
+    mbed::KVStore::info_t info = {};
+
+
+    result = model_store.get_info(
+        MODEL_KEY,
+        &info
+    );
+
+
+    print_result(
+        "FLASH_ERASE_VERIFY_RESULT",
+        result
+    );
+
+
+    // Only ITEM_NOT_FOUND confirms that the
+    // model record is absent.
+    //
+    // Other errors are not considered successful
+    // verification.
+
+    if (result != MBED_ERROR_ITEM_NOT_FOUND)
+    {
+        print_message(
+            "FLASH_ERASE_VERIFY_FAILED"
+        );
+
+        return false;
+    }
+
+
+    // --------------------------------------------------------
+    // 13.5 Clear temporary RAM storage buffer
+    // --------------------------------------------------------
+
+    std::memset(
+        &stored_model,
+        0,
+        sizeof(stored_model)
+    );
+
+
+    // --------------------------------------------------------
+    // 13.6 Report successful model deletion
+    // --------------------------------------------------------
+
+    print_message(
+        "FLASH_ERASE_VERIFY_SUCCESS"
+    );
+
+    print_message(
+        "FLASH_ERASE_SUCCESS"
+    );
+
 
     return true;
 }

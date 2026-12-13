@@ -84,9 +84,6 @@ constexpr uint32_t POST_PEAK_SAMPLES = 100;
 
 // Circular history buffer:
 //
-// 400 samples for nominal capture
-// 100 extra samples for boundary handling
-//
 // Shape: (500, 6)
 constexpr uint32_t IMU_BUFFER_SIZE =
     CAPTURE_SIZE + POST_PEAK_SAMPLES;
@@ -111,7 +108,7 @@ struct StrokeEventInfo
 
 
 // ============================================================
-// 7. Public interfaces
+// 7. Existing public interfaces
 // ============================================================
 
 bool initialize_imu_buffer();
@@ -140,6 +137,42 @@ bool get_inference_window(
     float* output,
     StrokeEventInfo* event_info
 );
+
+
+
+// ============================================================
+// 9. NEW: Data collection interfaces
+// ============================================================
+
+// Start collecting consecutive idle windows.
+bool start_idle_sampling();
+
+
+// Retrieve one completed idle window.
+//
+// Output shape: (200, 6)
+bool get_idle_window(float* output);
+
+
+// Start collecting history during preparation.
+//
+// No stroke peak is selected during preparation.
+bool prepare_manual_recording();
+
+
+// Start manual stroke recording.
+//
+// Preserve the IMU history collected during preparation.
+bool start_manual_recording();
+
+
+// Stop manual recording and retrieve the window
+// centered around the maximum recorded gyroscope peak.
+//
+// Returns false if the recording is invalid.
+//
+// Output shape: (200, 6)
+bool finish_manual_recording(float* output);
 
 
 #endif
