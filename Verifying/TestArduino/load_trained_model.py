@@ -28,8 +28,8 @@ PORT = None
 # Directory containing the trained model.
 # Modify this path to your actual model directory.
 # federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model
-MODEL_DIR = Path(
-    r"E:\Github\racket-ai_branch\racket-ai\federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model"
+MODEL_DIR = PROJECT_ROOT / Path(
+    r"federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model"
 )
 
 
