@@ -14,7 +14,7 @@ Users can train their own models, deploy existing pre-trained models, recognize 
 
 Once a trained model has been saved in the Arduino's internal flash memory, live inference, data collection and continual learning can operate independently without a PC or Bluetooth connection.
 
-For environment setup, Arduino library installation, linker script configuration and firmware installation, see the [main README](../../README.md).
+For environment setup, Arduino library installation, linker script configuration and firmware installation, see the [main README](README.md).
 
 ---
 
@@ -40,7 +40,7 @@ python export_data.py
 
 Run the command from the script's containing directory.
 
-If you want to collect your own badminton stroke recordings, see [data_collector/README.md](../../data_collector/README.md).
+If you want to collect your own badminton stroke recordings, see [data_collector/README.md](data_collector/README.md).
 
 The dataset export procedure prepares:
 
@@ -109,7 +109,7 @@ Each Arduino then continues training from the aggregated global model.
 
 Only model weights are exchanged during federated aggregation, not the raw training datasets.
 
-For detailed federated learning commands and instructions, see the [main README](../../README.md).
+For detailed federated learning commands and instructions, see the [main README](README.md).
 
 ### 2.4 Load a Pre-trained Model (Skip Initial Training)
 
@@ -325,7 +325,7 @@ Each board must have a unique BLE device name.
 
 The boards perform local training independently and exchange model weights with the PC coordinator after each epoch.
 
-For detailed commands and training instructions, see the [main README](../../README.md).
+For detailed commands and training instructions, see the [main README](README.md).
 
 ### 4.5 Load a Pre-trained Model
 
@@ -840,7 +840,7 @@ A dedicated 32 KiB flash memory region is reserved for persistent model storage.
 
 The Arduino linker script must be modified before compiling the firmware.
 
-See the [main README](../../README.md) for the required linker script configuration.
+See the [main README](README.md) for the required linker script configuration.
 
 ### 8.2 Automatic Model Restoration
 

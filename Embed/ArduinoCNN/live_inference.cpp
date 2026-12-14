@@ -502,6 +502,10 @@ static void output_prediction(
     }
 
 
+    // --------------------------------------------------------
+    // 14.1 Original CSV output
+    // --------------------------------------------------------
+
     Serial.print("LIVE,");
 
 
@@ -570,6 +574,69 @@ static void output_prediction(
     Serial.println(
         get_missed_imu_samples()
     );
+
+
+    // --------------------------------------------------------
+    // 14.2 NEW: Human-readable prediction output
+    // --------------------------------------------------------
+    //
+    // probabilities: (4,)
+    //
+    // probabilities[0] = forehand
+    // probabilities[1] = backhand
+    // probabilities[2] = overhead
+    // probabilities[3] = idle
+    //
+    // Convert probabilities to percentages for display.
+    //
+    // Print every successful CNN prediction, including
+    // idle predictions and low-confidence predictions.
+
+    Serial.print("Stroke: ");
+
+    Serial.print(
+        CLASS_NAMES[prediction]
+    );
+
+
+    Serial.print(" | Forehand: ");
+
+    Serial.print(
+        probabilities[0] * 100.0f,
+        2
+    );
+
+    Serial.print("%");
+
+
+    Serial.print(" | Backhand: ");
+
+    Serial.print(
+        probabilities[1] * 100.0f,
+        2
+    );
+
+    Serial.print("%");
+
+
+    Serial.print(" | Overhead: ");
+
+    Serial.print(
+        probabilities[2] * 100.0f,
+        2
+    );
+
+    Serial.print("%");
+
+
+    Serial.print(" | Idle: ");
+
+    Serial.print(
+        probabilities[3] * 100.0f,
+        2
+    );
+
+    Serial.println("%");
 }
 
 
