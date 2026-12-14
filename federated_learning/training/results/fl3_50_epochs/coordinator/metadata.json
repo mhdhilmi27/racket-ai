@@ -1,0 +1,26 @@
+{
+  "run_id": "fl3_50_epochs",
+  "status": "completed",
+  "devices": 3,
+  "started_at": "2026-12-14T20:34:59.883743+00:00",
+  "epochs": 50,
+  "completed_epochs": 50,
+  "normalization": "Use the corresponding client bundle's mean.bin and variance.bin",
+  "results_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\fl3_50_epochs\\coordinator",
+  "boards": [
+    {
+      "name": "RacketFL_01",
+      "address": "D7:B1:94:1E:E8:8B"
+    },
+    {
+      "name": "RacketFL_02",
+      "address": "1B:D7:05:C8:6D:1F"
+    },
+    {
+      "name": "RacketFL_03",
+      "address": "45:48:E9:F6:52:60"
+    }
+  ],
+  "elapsed_time_s": 4762.187397600006,
+  "finished_at": "2026-12-14T21:54:22.071651+00:00"
+}
