@@ -1,0 +1,2 @@
+player,ce_loss,reg_loss,total_loss,accuracy,receive_time_ms,mean_receive_time_ms,normalization_time_ms,mean_normalization_time_ms,compute_time_ms,mean_compute_time_ms,round_trip_time_ms,mean_round_trip_time_ms,num_batches,num_samples,optimizer_step,epoch_time_s,overhead_time_ms
+alen,0.02603005882352941,0.05596,0.08199052941176471,1.0,13241.476999999999,2648.2954,15.702,3.1404,469.106,93.8212,13751.014790963382,2750.2029581926763,5,34,650,13.753584291087463,13281.908790963382

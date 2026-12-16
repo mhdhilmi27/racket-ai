@@ -27,14 +27,13 @@ PORT = None
 
 # Directory containing the trained model.
 # Modify this path to your actual model directory.
-# federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model
 MODEL_DIR = PROJECT_ROOT / Path(
-    r"federated_learning\training\results\run_20261212_083206_180595Z\on_device\trained_model"
+    "federated_learning/training/results/fl3_globalnorm_50_epochs/client_0"
 )
 
 
 # Model filenames.
-WEIGHTS_FILE = "weights.bin"
+WEIGHTS_FILE = "global_weights.bin"
 MEAN_FILE = "mean.bin"
 VARIANCE_FILE = "variance.bin"
 

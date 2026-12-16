@@ -1,0 +1,51 @@
+{
+  "run_id": "run_20261216_121547_910494Z",
+  "experiment_type": "on_device_learning",
+  "status": "interrupted",
+  "selected_players": [
+    "alen"
+  ],
+  "num_players": 1,
+  "started_at": "2026-12-16T12:15:47.911012+00:00",
+  "data_dir": "/Users/hilmi/local/racket-ai/data/ingestion_data",
+  "initial_weight_source": "alen",
+  "normalization_type": "combined_training_data",
+  "epochs": 50,
+  "completed_epochs": 4,
+  "seed": 42,
+  "port": "/dev/cu.usbmodem1101",
+  "batch_size": 8,
+  "samples": {
+    "train": 100,
+    "val": 34,
+    "test": 34
+  },
+  "player_samples": {
+    "alen": {
+      "train": 100,
+      "val": 34,
+      "test": 34
+    }
+  },
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "input_shape": [
+    200,
+    6
+  ],
+  "num_parameters": 1148,
+  "initial_validation": false,
+  "validation_interval": 0,
+  "final_test": true,
+  "federated_learning": false,
+  "flash_save_success": false,
+  "results_dir": "/Users/hilmi/local/racket-ai/federated_learning/training/results/run_20261216_121547_910494Z/on_device",
+  "optimizer_step": 52,
+  "error": "",
+  "elapsed_time_s": 188.99888120801188,
+  "finished_at": "2026-12-16T12:18:56.909550+00:00"
+}

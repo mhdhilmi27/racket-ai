@@ -1,0 +1,13 @@
+{
+  "run_id": "alen_50_epochs",
+  "status": "interrupted",
+  "devices": 1,
+  "started_at": "2026-12-16T11:58:12.909705+00:00",
+  "epochs": 50,
+  "completed_epochs": 0,
+  "normalization": "Use the corresponding client bundle's mean.bin and variance.bin",
+  "results_dir": "/Users/hilmi/local/racket-ai/federated_learning/training/results/alen_50_epochs/coordinator",
+  "error": "",
+  "elapsed_time_s": 151.2151191669982,
+  "finished_at": "2026-12-16T12:00:44.124327+00:00"
+}

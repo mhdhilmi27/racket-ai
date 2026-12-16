@@ -27,6 +27,10 @@ SELECTED_PLAYERS = [
     "ning"
 ]
 
+SELECTED_PLAYERS = [
+    "alen"
+]
+
 RANDOM_STATE = 42
 MAX_SAMPLES = 2000
 WINDOW_SIZE = 200

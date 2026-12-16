@@ -51,6 +51,10 @@ SELECTED_PLAYERS = [
     "ning",
 ]
 
+SELECTED_PLAYERS = [
+    "alen",
+]
+
 
 # Automatically detect Arduino when PORT is None.
 PORT = None
@@ -702,6 +706,12 @@ def export_trained_model(
     std.astype("<f4").tofile(
         model_dir / "std.bin"
     )
+
+    # Match the participant bundle used by federated training and inference.
+    # Keep trained_model/ for existing deployment scripts.
+    weights.tofile(result_dir / "global_weights.bin")
+    mean.astype("<f4").tofile(result_dir / "mean.bin")
+    variance.astype("<f4").tofile(result_dir / "variance.bin")
 
     np.savez(
         model_dir / "trained_model.npz",

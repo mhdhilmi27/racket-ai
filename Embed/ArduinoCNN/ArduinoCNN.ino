@@ -20,7 +20,7 @@
 // 1. Board and protocol configuration
 // ============================================================
 
-constexpr const char* DEVICE_NAME = "RacketFL_01";
+constexpr const char* DEVICE_NAME = "RacketFL_10";
 
 constexpr int MAX_BATCH_SIZE = BATCH_SIZE;
 
