@@ -1,0 +1,2 @@
+ce_loss,reg_loss,total_loss,accuracy,receive_time_ms,mean_receive_time_ms,normalization_time_ms,mean_normalization_time_ms,compute_time_ms,mean_compute_time_ms,round_trip_time_ms,mean_round_trip_time_ms,num_batches,num_samples,optimizer_step,epoch_time_s,overhead_time_ms
+0.0249614,0.056899,0.08186059999999999,1.0,14976.373,2995.2745999999997,18.205000000000002,3.6410000000000005,552.3389999999999,110.46779999999998,15595.078699989244,3119.015739997849,5,40,750,15.596476100035943,15042.739699989244

@@ -1,0 +1,64 @@
+{
+  "run_id": "fl2_globalnorm_50_epochs",
+  "status": "completed",
+  "player": "hilmi",
+  "started_at": "2026-12-15T21:15:22.984911+00:00",
+  "data_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\data\\ingestion_data\\hilmi",
+  "dataset_sha256": {
+    "y_train.bin": "c7401ced37593ee8bedf41b611d43df3ac19bd42d271b7d67134ebea829492d2",
+    "y_val.bin": "bd3fab86b7097adf89b8381cfa5717d6209ad6ae5dfb07978c5bef4f4b536bad",
+    "y_test.bin": "bb842c319251b8339275417fba8c9fa10c995e766cf441f53a9fcfb9174ed0e7",
+    "X_train_raw.bin": "cebe32188a2d9a001817721d00b7bd4d3fcf68ea7d34c06415ea9a843d8788c4",
+    "X_val_raw.bin": "3a7cac3751b8aec67d58b93a96bd509f7b6a7590ec16cd8a3c0d56b85c515914",
+    "X_test_raw.bin": "6fb8577e59daf9be07a826e1c9f01c0c1493dbe9c8c9249b7ff99affce9f2171",
+    "initial_weights.bin": "b537c4fcc8a7d3120da7a08538c611f4b5205f67b395985298c15410634aabc2",
+    "mean.bin": "9df4f8ae1544564e268ebd36b9dbe7ac97505269c7a1be51bab5d02e705ebf14",
+    "variance.bin": "cbec2af932f79053bf8585705ab043ac2d7d108df2f54f428a7def7d78610e83"
+  },
+  "client_id": 1,
+  "num_shards": 1,
+  "epochs": 50,
+  "completed_epochs": 50,
+  "seed": 42,
+  "port": "COM5",
+  "batch_size": 8,
+  "samples": {
+    "train": 117,
+    "val": 39,
+    "test": 40
+  },
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "input_shape": [
+    200,
+    6
+  ],
+  "num_parameters": 1148,
+  "weight_dtype": "little-endian float32",
+  "results_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\fl2_globalnorm_50_epochs\\client_1",
+  "test_metrics": {
+    "ce_loss": 0.0034066000000000005,
+    "reg_loss": 0.033064,
+    "total_loss": 0.0364702,
+    "accuracy": 1.0,
+    "receive_time_ms": 15765.344,
+    "mean_receive_time_ms": 3153.0688,
+    "normalization_time_ms": 33.238,
+    "mean_normalization_time_ms": 6.6476,
+    "compute_time_ms": 1038.7199999999998,
+    "mean_compute_time_ms": 207.74399999999997,
+    "round_trip_time_ms": 16922.95139998896,
+    "mean_round_trip_time_ms": 3384.590279997792,
+    "num_batches": 5,
+    "num_samples": 40,
+    "optimizer_step": 0,
+    "epoch_time_s": 16.92439749999903,
+    "overhead_time_ms": 15884.231399988961
+  },
+  "elapsed_time_s": 4262.8997660999885,
+  "finished_at": "2026-12-15T22:26:25.887023+00:00"
+}

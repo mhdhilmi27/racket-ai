@@ -1,0 +1,2 @@
+player,ce_loss,reg_loss,total_loss,accuracy,receive_time_ms,mean_receive_time_ms,normalization_time_ms,mean_normalization_time_ms,compute_time_ms,mean_compute_time_ms,round_trip_time_ms,mean_round_trip_time_ms,num_batches,num_samples,optimizer_step,epoch_time_s,overhead_time_ms
+hilmi,0.0325548,0.055578,0.08813199999999999,0.975,14972.882000000001,2994.5764000000004,18.278000000000002,3.6556000000000006,551.859,110.37180000000001,15421.264899952803,3084.2529799905606,5,40,750,15.422728199977428,14869.405899952802

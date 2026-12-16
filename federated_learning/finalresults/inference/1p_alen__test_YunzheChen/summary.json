@@ -1,0 +1,46 @@
+{
+  "run_id": "single_alen_50_epochs",
+  "model": "on_device",
+  "weights": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_alen_50_epochs\\on_device\\arduino_trained_weights.bin",
+  "normalization_from": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_alen_50_epochs\\on_device",
+  "trained_on": "unknown",
+  "test_player": "player_YunzheChen",
+  "test_data": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\data\\ingestion_data\\player_YunzheChen\\X_test_raw.bin",
+  "samples": 51,
+  "correct": 27,
+  "accuracy": 0.5294117647058824,
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "confusion_matrix": [
+    [
+      14,
+      0,
+      0,
+      0
+    ],
+    [
+      10,
+      1,
+      0,
+      0
+    ],
+    [
+      9,
+      0,
+      4,
+      0
+    ],
+    [
+      4,
+      1,
+      0,
+      8
+    ]
+  ],
+  "elapsed_time_s": 20.529274500033353,
+  "finished_at": "2026-12-16T15:05:27.262494+00:00"
+}

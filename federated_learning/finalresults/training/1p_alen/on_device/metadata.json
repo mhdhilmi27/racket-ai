@@ -1,0 +1,92 @@
+{
+  "run_id": "single_alen_50_epochs",
+  "experiment_type": "on_device_learning",
+  "status": "completed",
+  "selected_players": [
+    "alen"
+  ],
+  "num_players": 1,
+  "started_at": "2026-12-16T11:56:25.831005+00:00",
+  "data_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\data\\ingestion_data",
+  "initial_weight_source": "alen",
+  "normalization_type": "combined_training_data",
+  "epochs": 50,
+  "completed_epochs": 50,
+  "seed": 42,
+  "port": "COM4",
+  "batch_size": 8,
+  "samples": {
+    "train": 100,
+    "val": 34,
+    "test": 34
+  },
+  "player_samples": {
+    "alen": {
+      "train": 100,
+      "val": 34,
+      "test": 34
+    }
+  },
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "input_shape": [
+    200,
+    6
+  ],
+  "num_parameters": 1148,
+  "initial_validation": false,
+  "validation_interval": 0,
+  "final_test": true,
+  "federated_learning": false,
+  "flash_save_success": true,
+  "results_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_alen_50_epochs\\on_device",
+  "optimizer_step": 650,
+  "test_metrics": {
+    "ce_loss": 0.02603005882352941,
+    "reg_loss": 0.05596,
+    "total_loss": 0.08199052941176471,
+    "accuracy": 1.0,
+    "receive_time_ms": 12772.346,
+    "mean_receive_time_ms": 2554.4692,
+    "normalization_time_ms": 15.672,
+    "mean_normalization_time_ms": 3.1344000000000003,
+    "compute_time_ms": 469.543,
+    "mean_compute_time_ms": 93.9086,
+    "round_trip_time_ms": 13274.440200068057,
+    "mean_round_trip_time_ms": 2654.8880400136113,
+    "num_batches": 5,
+    "num_samples": 34,
+    "optimizer_step": 650,
+    "epoch_time_s": 13.275846499949694,
+    "overhead_time_ms": 12804.897200068057
+  },
+  "player_test_results": [
+    {
+      "player": "alen",
+      "ce_loss": 0.02603005882352941,
+      "reg_loss": 0.05596,
+      "total_loss": 0.08199052941176471,
+      "accuracy": 1.0,
+      "receive_time_ms": 12749.329,
+      "mean_receive_time_ms": 2549.8658,
+      "normalization_time_ms": 15.988,
+      "mean_normalization_time_ms": 3.1976,
+      "compute_time_ms": 469.613,
+      "mean_compute_time_ms": 93.9226,
+      "round_trip_time_ms": 13255.964100011624,
+      "mean_round_trip_time_ms": 2651.192820002325,
+      "num_batches": 5,
+      "num_samples": 34,
+      "optimizer_step": 650,
+      "epoch_time_s": 13.257420999987517,
+      "overhead_time_ms": 12786.351100011625
+    }
+  ],
+  "trained_model_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_alen_50_epochs\\on_device\\trained_model",
+  "elapsed_time_s": 2114.8847435000353,
+  "finished_at": "2026-12-16T12:31:40.717956+00:00"
+}

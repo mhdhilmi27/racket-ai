@@ -1,0 +1,46 @@
+{
+  "run_id": "fl2_globalnorm_50_epochs",
+  "model": "coordinator",
+  "weights": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\fl2_globalnorm_50_epochs\\coordinator\\global_weights.bin",
+  "normalization_from": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\fl2_globalnorm_50_epochs\\client_0",
+  "trained_on": "unknown",
+  "test_player": "player_YunzheChen",
+  "test_data": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\data\\ingestion_data\\player_YunzheChen\\X_test_raw.bin",
+  "samples": 51,
+  "correct": 43,
+  "accuracy": 0.8431372549019608,
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "confusion_matrix": [
+    [
+      14,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      5,
+      6,
+      0
+    ],
+    [
+      1,
+      0,
+      12,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      12
+    ]
+  ],
+  "elapsed_time_s": 21.89914339996176,
+  "finished_at": "2026-12-16T07:42:31.705276+00:00"
+}

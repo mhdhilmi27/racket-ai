@@ -1,0 +1,22 @@
+{
+  "run_id": "fl2_globalnorm_50_epochs",
+  "status": "completed",
+  "devices": 2,
+  "started_at": "2026-12-15T21:15:12.833234+00:00",
+  "epochs": 50,
+  "completed_epochs": 50,
+  "normalization": "Use the corresponding client bundle's mean.bin and variance.bin",
+  "results_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\fl2_globalnorm_50_epochs\\coordinator",
+  "boards": [
+    {
+      "name": "RacketFL_01",
+      "address": "D7:B1:94:1E:E8:8B"
+    },
+    {
+      "name": "RacketFL_02",
+      "address": "1B:D7:05:C8:6D:1F"
+    }
+  ],
+  "elapsed_time_s": 4241.409522200003,
+  "finished_at": "2026-12-15T22:25:54.243195+00:00"
+}

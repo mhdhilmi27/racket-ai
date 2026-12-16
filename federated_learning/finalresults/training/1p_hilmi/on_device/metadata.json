@@ -1,0 +1,92 @@
+{
+  "run_id": "single_hilmi_50_epochs",
+  "experiment_type": "on_device_learning",
+  "status": "completed",
+  "selected_players": [
+    "hilmi"
+  ],
+  "num_players": 1,
+  "started_at": "2026-12-16T11:56:30.683733+00:00",
+  "data_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\data\\ingestion_data",
+  "initial_weight_source": "hilmi",
+  "normalization_type": "combined_training_data",
+  "epochs": 50,
+  "completed_epochs": 50,
+  "seed": 42,
+  "port": "COM5",
+  "batch_size": 8,
+  "samples": {
+    "train": 117,
+    "val": 39,
+    "test": 40
+  },
+  "player_samples": {
+    "hilmi": {
+      "train": 117,
+      "val": 39,
+      "test": 40
+    }
+  },
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "input_shape": [
+    200,
+    6
+  ],
+  "num_parameters": 1148,
+  "initial_validation": false,
+  "validation_interval": 0,
+  "final_test": true,
+  "federated_learning": false,
+  "flash_save_success": true,
+  "results_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_hilmi_50_epochs\\on_device",
+  "optimizer_step": 750,
+  "test_metrics": {
+    "ce_loss": 0.0325548,
+    "reg_loss": 0.055578,
+    "total_loss": 0.08813199999999999,
+    "accuracy": 0.975,
+    "receive_time_ms": 14955.842,
+    "mean_receive_time_ms": 2991.1684,
+    "normalization_time_ms": 18.489,
+    "mean_normalization_time_ms": 3.6978,
+    "compute_time_ms": 551.605,
+    "mean_compute_time_ms": 110.321,
+    "round_trip_time_ms": 15401.965100027155,
+    "mean_round_trip_time_ms": 3080.393020005431,
+    "num_batches": 5,
+    "num_samples": 40,
+    "optimizer_step": 750,
+    "epoch_time_s": 15.403657200047746,
+    "overhead_time_ms": 14850.360100027156
+  },
+  "player_test_results": [
+    {
+      "player": "hilmi",
+      "ce_loss": 0.0325548,
+      "reg_loss": 0.055578,
+      "total_loss": 0.08813199999999999,
+      "accuracy": 0.975,
+      "receive_time_ms": 14972.882000000001,
+      "mean_receive_time_ms": 2994.5764000000004,
+      "normalization_time_ms": 18.278000000000002,
+      "mean_normalization_time_ms": 3.6556000000000006,
+      "compute_time_ms": 551.859,
+      "mean_compute_time_ms": 110.37180000000001,
+      "round_trip_time_ms": 15421.264899952803,
+      "mean_round_trip_time_ms": 3084.2529799905606,
+      "num_batches": 5,
+      "num_samples": 40,
+      "optimizer_step": 750,
+      "epoch_time_s": 15.422728199977428,
+      "overhead_time_ms": 14869.405899952802
+    }
+  ],
+  "trained_model_dir": "C:\\Users\\Hogwa\\Desktop\\IOTProj\\racket-ai\\federated_learning\\training\\results\\single_hilmi_50_epochs\\on_device\\trained_model",
+  "elapsed_time_s": 2470.9065361999674,
+  "finished_at": "2026-12-16T12:37:41.592364+00:00"
+}
