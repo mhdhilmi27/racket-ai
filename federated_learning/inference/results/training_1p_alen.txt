@@ -1,0 +1,258 @@
+(.venv) hilmi@inside-l2tp-vpn-5663 inference % python run_inference.py \
+  --run-id run_20261216_123813_007437Z \
+  --model on_device \
+  --player alen
+Model      : run_20261216_123813_007437Z/on_device (weights.bin) | trained on: alen
+Normalize  : run_20261216_123813_007437Z/on_device/trained_model mean/variance
+Test player: alen | samples: 34 (X_test)
+NOTE: same player as training; X_test is still held out from training.
+Arduino detected: Nano 33 BLE
+Serial port: /dev/cu.usbmodem1101
+Connected to /dev/cu.usbmodem1101
+[/dev/cu.usbmodem1101] CNN initialization successful
+
+   #  Actual     Predicted  Prob
+   1  forehand   forehand   1.00
+   2  idle       idle       0.98
+   3  backhand   backhand   1.00
+   4  overhead   overhead   1.00
+   5  overhead   overhead   0.99
+   6  forehand   forehand   1.00
+   7  forehand   forehand   0.94
+   8  backhand   backhand   1.00
+   9  backhand   backhand   1.00
+  10  idle       idle       0.98
+  11  overhead   overhead   1.00
+  12  backhand   backhand   1.00
+  13  idle       idle       0.65
+  14  forehand   forehand   0.90
+  15  forehand   forehand   0.99
+  16  overhead   overhead   1.00
+  17  overhead   overhead   0.99
+  18  overhead   overhead   0.99
+  19  forehand   forehand   0.99
+  20  overhead   overhead   0.99
+  21  backhand   backhand   1.00
+  22  backhand   backhand   1.00
+  23  backhand   backhand   0.97
+  24  forehand   forehand   0.96
+  25  backhand   backhand   0.99
+  26  idle       idle       0.98
+  27  overhead   overhead   1.00
+  28  forehand   forehand   1.00
+  29  forehand   forehand   0.99
+  30  overhead   overhead   1.00
+  31  forehand   forehand   0.99
+  32  backhand   backhand   0.96
+  33  backhand   backhand   1.00
+  34  overhead   overhead   1.00
+
+Accuracy: 34/34 (100.0%) | time: 14.3 s
+Confusion matrix (rows = actual, columns = predicted):
+           forehand  backhand  overhead      idle
+forehand         10         0         0         0
+backhand          0        10         0         0
+overhead          0         0        10         0
+idle              0         0         0         4
+
+Saved: /Users/hilmi/local/racket-ai/federated_learning/inference/results/run_20261216_123813_007437Z__on_device__alen__20261216_170822
+(.venv) hilmi@inside-l2tp-vpn-5663 inference % python run_inference.py \
+  --run-id run_20261216_123813_007437Z \
+  --model on_device \
+  --player hilmi
+Model      : run_20261216_123813_007437Z/on_device (weights.bin) | trained on: alen
+Normalize  : run_20261216_123813_007437Z/on_device/trained_model mean/variance
+Test player: hilmi | samples: 40 (X_test)
+Arduino detected: Nano 33 BLE
+Serial port: /dev/cu.usbmodem1101
+Connected to /dev/cu.usbmodem1101
+[/dev/cu.usbmodem1101] CNN initialization successful
+
+   #  Actual     Predicted  Prob
+   1  overhead   idle       0.84  ✗
+   2  idle       idle       0.99
+   3  overhead   idle       0.44  ✗
+   4  overhead   idle       0.96  ✗
+   5  forehand   forehand   0.91
+   6  forehand   forehand   0.98
+   7  backhand   forehand   0.48  ✗
+   8  forehand   forehand   0.62
+   9  overhead   idle       0.81  ✗
+  10  backhand   forehand   0.77  ✗
+  11  backhand   forehand   0.88  ✗
+  12  backhand   forehand   0.80  ✗
+  13  backhand   forehand   0.73  ✗
+  14  backhand   forehand   0.96  ✗
+  15  overhead   idle       0.71  ✗
+  16  idle       idle       0.93
+  17  forehand   forehand   0.99
+  18  backhand   forehand   0.95  ✗
+  19  overhead   idle       0.92  ✗
+  20  backhand   forehand   0.94  ✗
+  21  backhand   forehand   0.88  ✗
+  22  forehand   forehand   0.73
+  23  idle       idle       0.99
+  24  backhand   forehand   0.84  ✗
+  25  forehand   forehand   0.98
+  26  forehand   forehand   0.91
+  27  overhead   idle       0.56  ✗
+  28  overhead   idle       0.92  ✗
+  29  overhead   forehand   0.92  ✗
+  30  forehand   forehand   0.72
+  31  overhead   forehand   0.54  ✗
+  32  forehand   forehand   0.93
+  33  backhand   forehand   0.91  ✗
+  34  forehand   forehand   0.99
+  35  idle       idle       0.98
+  36  overhead   idle       0.97  ✗
+  37  overhead   idle       0.80  ✗
+  38  idle       idle       0.99
+  39  idle       idle       0.70
+  40  overhead   idle       0.99  ✗
+
+Accuracy: 16/40 (40.0%) | time: 16.7 s
+Confusion matrix (rows = actual, columns = predicted):
+           forehand  backhand  overhead      idle
+forehand         10         0         0         0
+backhand         11         0         0         0
+overhead          2         0         0        11
+idle              0         0         0         6
+
+Saved: /Users/hilmi/local/racket-ai/federated_learning/inference/results/run_20261216_123813_007437Z__on_device__hilmi__20261216_171109
+(.venv) hilmi@inside-l2tp-vpn-5663 inference % python run_inference.py \
+  --run-id run_20261216_123813_007437Z \
+  --model on_device \
+  --player ning
+Model      : run_20261216_123813_007437Z/on_device (weights.bin) | trained on: alen
+Normalize  : run_20261216_123813_007437Z/on_device/trained_model mean/variance
+Test player: ning | samples: 40 (X_test)
+Arduino detected: Nano 33 BLE
+Serial port: /dev/cu.usbmodem1101
+Connected to /dev/cu.usbmodem1101
+[/dev/cu.usbmodem1101] CNN initialization successful
+
+   #  Actual     Predicted  Prob
+   1  idle       idle       0.68
+   2  backhand   forehand   1.00  ✗
+   3  forehand   forehand   1.00
+   4  forehand   forehand   0.91
+   5  forehand   forehand   0.99
+   6  backhand   forehand   0.73  ✗
+   7  overhead   forehand   1.00  ✗
+   8  backhand   forehand   0.86  ✗
+   9  backhand   forehand   0.98  ✗
+  10  backhand   forehand   1.00  ✗
+  11  idle       idle       0.96
+  12  backhand   forehand   0.90  ✗
+  13  overhead   forehand   0.99  ✗
+  14  backhand   forehand   0.74  ✗
+  15  idle       idle       0.97
+  16  forehand   forehand   0.90
+  17  overhead   forehand   0.99  ✗
+  18  idle       idle       0.89
+  19  idle       idle       0.95
+  20  backhand   backhand   1.00
+  21  backhand   forehand   0.97  ✗
+  22  idle       idle       0.70
+  23  overhead   forehand   1.00  ✗
+  24  forehand   forehand   0.74
+  25  overhead   forehand   1.00  ✗
+  26  overhead   forehand   1.00  ✗
+  27  idle       idle       0.98
+  28  idle       idle       0.59
+  29  forehand   forehand   1.00
+  30  forehand   forehand   0.99
+  31  overhead   forehand   0.94  ✗
+  32  overhead   forehand   1.00  ✗
+  33  overhead   forehand   1.00  ✗
+  34  idle       idle       0.54
+  35  idle       idle       0.97
+  36  backhand   forehand   1.00  ✗
+  37  forehand   forehand   0.98
+  38  forehand   forehand   0.98
+  39  forehand   forehand   0.89
+  40  overhead   forehand   0.99  ✗
+
+Accuracy: 21/40 (52.5%) | time: 16.9 s
+Confusion matrix (rows = actual, columns = predicted):
+           forehand  backhand  overhead      idle
+forehand         10         0         0         0
+backhand          9         1         0         0
+overhead         10         0         0         0
+idle              0         0         0        10
+
+Saved: /Users/hilmi/local/racket-ai/federated_learning/inference/results/run_20261216_123813_007437Z__on_device__ning__20261216_171234
+(.venv) hilmi@inside-l2tp-vpn-5663 inference % python run_inference.py \
+  --run-id run_20261216_123813_007437Z \
+  --model on_device \
+  --player player_YunzheChen
+Model      : run_20261216_123813_007437Z/on_device (weights.bin) | trained on: alen
+Normalize  : run_20261216_123813_007437Z/on_device/trained_model mean/variance
+Test player: player_YunzheChen | samples: 51 (X_test)
+Arduino detected: Nano 33 BLE
+Serial port: /dev/cu.usbmodem1101
+Connected to /dev/cu.usbmodem1101
+[/dev/cu.usbmodem1101] CNN initialization successful
+
+   #  Actual     Predicted  Prob
+   1  idle       idle       0.73
+   2  backhand   forehand   1.00  ✗
+   3  backhand   forehand   1.00  ✗
+   4  overhead   forehand   1.00  ✗
+   5  backhand   forehand   0.98  ✗
+   6  idle       idle       0.72
+   7  forehand   forehand   1.00
+   8  overhead   forehand   0.58  ✗
+   9  backhand   forehand   1.00  ✗
+  10  forehand   forehand   1.00
+  11  backhand   forehand   1.00  ✗
+  12  backhand   forehand   0.98  ✗
+  13  backhand   forehand   1.00  ✗
+  14  idle       forehand   0.59  ✗
+  15  idle       forehand   0.98  ✗
+  16  idle       idle       0.89
+  17  forehand   forehand   1.00
+  18  forehand   forehand   1.00
+  19  idle       idle       0.82
+  20  forehand   forehand   1.00
+  21  overhead   forehand   0.97  ✗
+  22  forehand   forehand   1.00
+  23  idle       forehand   0.91  ✗
+  24  idle       idle       0.98
+  25  forehand   forehand   0.98
+  26  forehand   forehand   0.95
+  27  idle       forehand   0.63  ✗
+  28  overhead   overhead   0.63
+  29  overhead   overhead   0.99
+  30  overhead   forehand   0.71  ✗
+  31  overhead   overhead   0.58
+  32  forehand   forehand   1.00
+  33  overhead   overhead   0.80
+  34  backhand   forehand   0.98  ✗
+  35  idle       idle       0.61
+  36  forehand   forehand   0.99
+  37  overhead   forehand   0.83  ✗
+  38  backhand   forehand   0.97  ✗
+  39  idle       idle       0.94
+  40  idle       idle       0.87
+  41  forehand   forehand   1.00
+  42  forehand   forehand   0.99
+  43  overhead   forehand   0.96  ✗
+  44  backhand   backhand   0.59
+  45  forehand   forehand   0.99
+  46  overhead   forehand   0.59  ✗
+  47  forehand   forehand   1.00
+  48  overhead   forehand   0.90  ✗
+  49  overhead   forehand   0.87  ✗
+  50  idle       backhand   0.43  ✗
+  51  backhand   forehand   1.00  ✗
+
+Accuracy: 27/51 (52.9%) | time: 21.2 s
+Confusion matrix (rows = actual, columns = predicted):
+           forehand  backhand  overhead      idle
+forehand         14         0         0         0
+backhand         10         1         0         0
+overhead          9         0         4         0
+idle              4         1         0         8
+
+Saved: /Users/hilmi/local/racket-ai/federated_learning/inference/results/run_20261216_123813_007437Z__on_device__player_YunzheChen__20261216_171332

@@ -1,0 +1,46 @@
+{
+  "run_id": "fl3_globalnorm_50_epochs",
+  "model": "coordinator",
+  "weights": "/Users/hilmi/local/racket-ai/federated_learning/training/results/fl3_globalnorm_50_epochs/coordinator/global_weights.bin",
+  "normalization_from": "/Users/hilmi/local/racket-ai/federated_learning/training/results/fl3_globalnorm_50_epochs/client_0",
+  "trained_on": "unknown",
+  "test_player": "player_YunzheChen",
+  "test_data": "/Users/hilmi/local/racket-ai/data/ingestion_data/player_YunzheChen/X_test_raw.bin",
+  "samples": 51,
+  "correct": 42,
+  "accuracy": 0.8235294117647058,
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "confusion_matrix": [
+    [
+      14,
+      0,
+      0,
+      0
+    ],
+    [
+      2,
+      7,
+      1,
+      1
+    ],
+    [
+      3,
+      0,
+      10,
+      0
+    ],
+    [
+      1,
+      1,
+      0,
+      11
+    ]
+  ],
+  "elapsed_time_s": 21.19706420809962,
+  "finished_at": "2026-12-16T17:25:43.121443+00:00"
+}

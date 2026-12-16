@@ -32,7 +32,7 @@ from federated_learning.shared.run_paths import FL_DIR, INGESTION_DIR, RESULTS_D
 INFERENCE_RESULTS_DIR = FL_DIR / "inference" / "results"
 DEFAULT_CLASS_NAMES = ["forehand", "backhand", "overhead", "idle"]
 # Legacy runs saved the final model under a different name.
-WEIGHT_FILES = ("global_weights.bin", "arduino_trained_weights.bin")
+WEIGHT_FILES = ("global_weights.bin", "arduino_trained_weights.bin", "trained_model/weights.bin")
 
 
 def list_dirs(path):
@@ -70,9 +70,9 @@ def load_model(run_id, model, norm_from):
         raise ValueError(f"No trained weights ({' or '.join(WEIGHT_FILES)}) in {model_dir}; did the run complete?")
 
     # Normalization must match the data the model was trained on.
-    norm_dir = run_dir / folder_name(norm_from) if norm_from else model_dir
-    if not (norm_dir / "mean.bin").exists():
-        hint = " The coordinator has no normalization; add --norm-from client_<id>." if not norm_from else ""
+    norm_dir = run_dir / folder_name(norm_from) if norm_from else weight_path.parent
+    if not all((norm_dir / name).is_file() for name in ("mean.bin", "variance.bin")):
+        hint = " The coordinator has no normalization; add --norm-from client_<id>." if model == "coordinator" and not norm_from else ""
         raise ValueError(f"No mean.bin/variance.bin in {norm_dir}.{hint}")
 
     weights = load_floats(weight_path, NUM_PARAMS)
@@ -105,7 +105,7 @@ def reserve_output_dir(run_id, model, player):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Test a trained model on the Arduino with one player's X_test")
     parser.add_argument("--run-id", help="Run folder under training/results/")
-    parser.add_argument("--model", default="client_0", help="client_<id> or coordinator (default: client_0)")
+    parser.add_argument("--model", default="client_0", help="client_<id>, coordinator, or on_device for solo training (default: client_0)")
     parser.add_argument("--norm-from", help="Take mean/variance from this participant, e.g. client_0 (needed for coordinator)")
     parser.add_argument("--player", help="Test player folder under data/ingestion_data/")
     parser.add_argument("--port", help="Serial port, e.g. /dev/cu.usbmodem14101 (default: auto-detect)")
@@ -120,19 +120,20 @@ def main(argv=None):
     try:
         weights, mean, variance, weight_path, norm_dir = load_model(args.run_id, args.model, args.norm_from)
         X, y, data_dir = load_test_data(args.player)
-    except ValueError as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
 
-    metadata = read_metadata(weight_path.parent)
+    metadata = read_metadata(RESULTS_DIR / folder_name(args.run_id) / folder_name(args.model))
     class_names = metadata.get("class_names") or DEFAULT_CLASS_NAMES
-    trained_on = metadata.get("player") or "unknown"
+    trained_players = metadata.get("selected_players") or ([metadata["player"]] if metadata.get("player") else [])
+    trained_on = ", ".join(trained_players) or "unknown"
     if metadata.get("status") not in (None, "completed", "legacy_import"):
         print(f"WARNING: model run status is '{metadata.get('status')}', not completed.")
 
     print(f"Model      : {args.run_id}/{args.model} ({weight_path.name}) | trained on: {trained_on}")
     print(f"Normalize  : {norm_dir.relative_to(RESULTS_DIR)} mean/variance")
     print(f"Test player: {args.player} | samples: {len(y)} (X_test)")
-    if args.player == trained_on:
+    if args.player in trained_players:
         print("NOTE: same player as training; X_test is still held out from training.")
 
     device = ArduinoClient(port=args.port)

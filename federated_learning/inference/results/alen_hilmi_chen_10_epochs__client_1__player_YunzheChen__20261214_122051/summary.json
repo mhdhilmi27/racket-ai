@@ -1,0 +1,46 @@
+{
+  "run_id": "alen_hilmi_chen_10_epochs",
+  "model": "client_1",
+  "weights": "/Users/hilmi/local/racket-ai/federated_learning/training/results/alen_hilmi_chen_10_epochs/client_1/global_weights.bin",
+  "normalization_from": "/Users/hilmi/local/racket-ai/federated_learning/training/results/alen_hilmi_chen_10_epochs/client_1",
+  "trained_on": "hilmi",
+  "test_player": "player_YunzheChen",
+  "test_data": "/Users/hilmi/local/racket-ai/data/ingestion_data/player_YunzheChen/X_test_raw.bin",
+  "samples": 51,
+  "correct": 41,
+  "accuracy": 0.803921568627451,
+  "class_names": [
+    "forehand",
+    "backhand",
+    "overhead",
+    "idle"
+  ],
+  "confusion_matrix": [
+    [
+      14,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      11,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      13,
+      0
+    ],
+    [
+      8,
+      2,
+      0,
+      3
+    ]
+  ],
+  "elapsed_time_s": 22.23737591691315,
+  "finished_at": "2026-12-14T12:20:51.677588+00:00"
+}
