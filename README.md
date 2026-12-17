@@ -15,7 +15,7 @@ the boards' model weights over Bluetooth Low Energy (BLE). Raw player data never
 leaves its own board's training process. A saved model runs standalone on the racket
 and can be **personalized on the device** with a few new samples.
 
-[Watch the demo](https://youtu.be/ZN2kE-pkD3c) · [Quick start](#quick-start) · [Usage](#usage) · [Full documentation](docs/documentation.md)
+[Watch the demo for live inference](https://youtu.be/ZN2kE-pkD3c)· [demo for continual learning](https://www.youtube.com/watch?v=9drA3x2wTNQ) · [Quick start](#quick-start) · [Usage](#usage) · [Full documentation](docs/documentation.md)
 
 ## System overview
 
