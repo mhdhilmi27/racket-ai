@@ -637,6 +637,8 @@ static void output_prediction(
     );
 
     Serial.println("%");
+
+    Serial.flush();
 }
 
 
