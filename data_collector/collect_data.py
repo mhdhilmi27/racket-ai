@@ -1,5 +1,6 @@
 
-import serial
+import argparse
+import re
 import csv
 
 from pathlib import Path
@@ -11,16 +12,16 @@ import serial.tools.list_ports
 # ========================================
 def find_arduino_port():
 
-    ports = serial.tools.list_ports.comports()
+    candidates = [p.device for p in serial.tools.list_ports.comports()
+                  if p.vid in (0x2341, 0x2A03)
+                  or "arduino" in (p.description or "").lower()
+                  or "arduino" in (p.manufacturer or "").lower()]
+    if len(candidates) != 1:
+        raise RuntimeError("Connect one Arduino or select --port explicitly. "
+                           f"Detected: {candidates}")
+    return candidates[0]
 
-    for port in ports:
-
-        if port.vid == 0x2341:
-            return port.device
-
-    raise RuntimeError("Arduino not found. Please connect your board.")
-
-PORT = find_arduino_port()
+PORT = None
 BAUD_RATE = 115200
 
 PLAYER_ID = "hilmi"
@@ -52,41 +53,6 @@ csv_writer = None
 sample_count = 0
 invalid_samples = 0
 filepath = None
-
-# ========================================
-# DATA DIRECTORY
-# ========================================
-
-for class_name in CLASSES:
-    (DATA_DIR / class_name).mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-# ========================================
-# SERIAL CONNECTION
-# ========================================
-
-print("================================")
-print("RacketAI Data Collection")
-print("================================")
-print(f"Player: {PLAYER_ID}")
-print(f"Data directory: {DATA_DIR}")
-print(f"Connecting to: {PORT}", flush=True)
-
-try:
-    ser = serial.Serial(
-        PORT,
-        BAUD_RATE,
-        timeout=1
-    )
-
-except serial.SerialException as error:
-    print(f"Connection failed: {error}")
-    raise SystemExit(1)
-
-print("Connected successfully!", flush=True)
-print("Waiting for Arduino...", flush=True)
 
 # ========================================
 # START RECORDING
@@ -220,76 +186,130 @@ def save_sample(line):
 # MAIN LOOP
 # ========================================
 
-try:
+def main(argv=None):
+    global PLAYER_ID, PORT, current_class
+    parser = argparse.ArgumentParser(description="Record labeled IMU samples to CSV over USB.")
+    parser.add_argument("--player", default=PLAYER_ID)
+    parser.add_argument("--port", default=PORT)
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.player):
+        parser.error("--player must be a name containing letters, digits, _, - or .")
+    PLAYER_ID = args.player
+    try:
+        PORT = args.port or find_arduino_port()
+    except RuntimeError as error:
+        parser.error(str(error))
+    # ========================================
+    # DATA DIRECTORY
+    # ========================================
 
-    while True:
+    for class_name in CLASSES:
+        (DATA_DIR / class_name).mkdir(
+            parents=True,
+            exist_ok=True
+        )
 
-        line = ser.readline().decode(
-            "utf-8",
-            errors="ignore"
-        ).strip()
+    # ========================================
+    # SERIAL CONNECTION
+    # ========================================
 
-        if not line:
-            continue
+    print("================================")
+    print("RacketAI Data Collection")
+    print("================================")
+    print(f"Player: {PLAYER_ID}")
+    print(f"Data directory: {DATA_DIR}")
+    print(f"Connecting to: {PORT}", flush=True)
 
-        # Detect selected class
-        if line.startswith("Current class:"):
+    try:
+        ser = serial.Serial(
+            PORT,
+            BAUD_RATE,
+            timeout=1
+        )
 
-            selected = line.split(":", 1)[1].strip()
+    except serial.SerialException as error:
+        print(f"Connection failed: {error}")
+        raise SystemExit(1)
 
-            if selected in CLASSES:
+    print("Connected successfully!", flush=True)
+    print("Waiting for Arduino...", flush=True)
 
-                if not recording:
-                    current_class = selected
+    try:
 
-                print(f"Current class: {current_class}",
-                      flush=True)
+        while True:
 
-        # Start signal received
-        elif line == "START RECORDING":
+            line = ser.readline().decode(
+                "utf-8",
+                errors="ignore"
+            ).strip()
 
-            if recording:
+            if not line:
+                continue
+
+            # Detect selected class
+            if line.startswith("Current class:"):
+
+                selected = line.split(":", 1)[1].strip()
+
+                if selected in CLASSES:
+
+                    if not recording:
+                        current_class = selected
+
+                    print(f"Current class: {current_class}",
+                          flush=True)
+
+            # Start signal received
+            elif line == "START RECORDING":
+
+                if recording:
+                    stop_recording()
+
+                print("Start signal received", flush=True)
+
+            # CSV header indicates start of IMU data
+            elif line == HEADER:
+
+                print("CSV header received", flush=True)
+
+                start_recording()
+
+            # Stop signal received
+            elif line == "STOP RECORDING":
+
                 stop_recording()
 
-            print("Start signal received", flush=True)
+            # Save IMU samples
+            elif recording:
 
-        # CSV header indicates start of IMU data
-        elif line == HEADER:
+                save_sample(line)
 
-            print("CSV header received", flush=True)
+            # Display Arduino status messages
+            else:
 
-            start_recording()
+                print(line, flush=True)
 
-        # Stop signal received
-        elif line == "STOP RECORDING":
+    except KeyboardInterrupt:
 
+        print("\nExiting RacketAI...")
+
+    except serial.SerialException as error:
+
+        print(f"\nSerial connection error: {error}")
+        return 1
+
+    finally:
+
+        if csv_file is not None:
+
+            print("WARNING: Recording interrupted")
             stop_recording()
 
-        # Save IMU samples
-        elif recording:
+        ser.close()
 
-            save_sample(line)
+        print("Serial connection closed.")
+    return 0
 
-        # Display Arduino status messages
-        else:
 
-            print(line, flush=True)
-
-except KeyboardInterrupt:
-
-    print("\nExiting RacketAI...")
-
-except serial.SerialException as error:
-
-    print(f"\nSerial connection error: {error}")
-
-finally:
-
-    if csv_file is not None:
-
-        print("WARNING: Recording interrupted")
-        stop_recording()
-
-    ser.close()
-
-    print("Serial connection closed.")
+if __name__ == "__main__":
+    raise SystemExit(main())

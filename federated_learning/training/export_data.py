@@ -565,9 +565,10 @@ def export_selected(
         print("  initial_weights.bin")
 
 
-def main():
-    # example command python export_data.py --players hilmi,player_YunzheChen,alen,ning --export-only
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--players", nargs="+", default=SELECTED_PLAYERS,
+                        help="Player folder names, separated by spaces")
     parser.add_argument(
         "--mode",
 
@@ -587,7 +588,15 @@ def main():
         "--export-only", action="store_true",
         help="Export data and initial weights without Python reference training",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    from federated_learning.shared.run_paths import folder_name
+    try:
+        for player in args.players:
+            folder_name(player)
+        if len(set(args.players)) != len(args.players):
+            raise ValueError("Player names must be unique")
+    except ValueError as error:
+        parser.error(str(error))
 
     from data_collector.process_data import IMUDataLoader
 
@@ -599,7 +608,7 @@ def main():
 
     print(
         "Selected players:",
-        ", ".join(SELECTED_PLAYERS)
+        ", ".join(args.players)
     )
 
     print("Export mode:", args.mode)
@@ -623,7 +632,7 @@ def main():
 
         window_labels=window_labels,
 
-        selected_players=SELECTED_PLAYERS,
+        selected_players=args.players,
 
         export_root=EXPORT_DIR,
 

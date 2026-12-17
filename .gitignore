@@ -19,3 +19,4 @@ __pycache__/
 .vscode/
 # Processed datasets
 data/processed/
+Verifying/model_training/processed/

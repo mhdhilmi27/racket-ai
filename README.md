@@ -1,436 +1,427 @@
 # RacketAI
 
-RacketAI recognizes badminton strokes from IMU data (3-axis accelerometer and gyroscope) on an **Arduino Nano 33 BLE Sense**. A small CNN is trained **on the Arduino itself** with **federated learning**: every board trains on its own player's data, and a PC averages the boards' models over **Bluetooth (BLE)** after each epoch. Only model weights are shared during federated aggregation, never the raw training data.
+**Learn from multiple players. Recognize strokes. Adapt to each player.**
 
-The model classifies 4 classes: `forehand`, `backhand`, `overhead` and `idle`.
+![Platform](https://img.shields.io/badge/board-Arduino%20Nano%2033%20BLE%20Sense-00979D)
+![Python](https://img.shields.io/badge/python-3.13-3776AB)
+![Learning](https://img.shields.io/badge/learning-on--device%20%7C%20federated%20%7C%20continual-6f42c1)
 
-```
- Board 1 (player A) ──USB: training data──┐
- Board 2 (player B) ──USB: training data──┤  PC
-       ▲                                 │
-       └──── BLE: FedAvg global model ───┘
-```
+RacketAI brings badminton stroke recognition and model training to an Arduino Nano
+33 BLE Sense mounted on a racket. A compact CNN uses accelerometer and gyroscope
+data to recognize **forehand, backhand, overhead, and idle** movements.
 
-To collect new recordings, see [data_collector/README.md](data_collector/README.md).
+Each board can train locally or join **federated learning**, where a PC averages
+the boards' model weights over Bluetooth Low Energy (BLE). Raw player data never
+leaves its own board's training process. A saved model runs standalone on the racket
+and can be **personalized on the device** with a few new samples.
+
+[Watch the demo](https://youtu.be/ZN2kE-pkD3c) · [Quick start](#quick-start) · [Usage](#usage) · [Full documentation](docs/documentation.md)
+
+## System overview
+
+![RacketAI system overview: collect recordings over USB, train models on Arduino boards with BLE federated averaging, then deploy for live recognition and continual learning.](docs/diagrams/racketai_system_overview_horizontal.png)
+
+## Demo
+
+[![Watch the RacketAI demo on YouTube](https://img.youtube.com/vi/ZN2kE-pkD3c/hqdefault.jpg)](https://youtu.be/ZN2kE-pkD3c)
+
+## Features
+
+| Feature | Description |
+|---|---|
+| **On-device training** | Train the CNN directly on the Arduino; the PC only streams labeled samples over USB. |
+| **Federated learning** | Several boards train on their own player's data; the PC averages weights over BLE (FedAvg). |
+| **Live recognition** | Classify strokes on the racket and show predictions through LEDs or the terminal. |
+| **Continual learning** | Personalize a loaded model with 8 new samples, trained entirely on the board. |
+| **Persistent models** | Weights and normalization are saved to flash and survive power-off. |
+| **One launcher** | `racket.py` covers collection, datasets, training, evaluation, deployment and results. |
 
 ---
 
-## 1. Environment Setup
+## Quick start
 
-Complete the following steps when deploying RacketAI on a new computer.
+### 1. Requirements
 
-The setup instructions cover both **Windows** and **macOS**.
-
-### 1.1 Hardware Requirements
-
-- Arduino Nano 33 BLE Sense (original version with LSM9DS1 IMU)
-- Arduino TinyML Shield
-- USB data cable
-- Computer with Bluetooth Low Energy (BLE) support
-
-### 1.2 Install Arduino IDE
-
-Download and install Arduino IDE 2.x:
-
-https://www.arduino.cc/en/software
-
-### 1.3 Install Arduino Board Package
-
-1. Open Arduino IDE.
-2. Open **Boards Manager**.
-3. Search for `Arduino Mbed OS Nano Boards`.
-4. Install the board package.
-5. Select the target board:
-
-   Tools → Board → Arduino Mbed OS Nano Boards → Arduino Nano 33 BLE
-
-### 1.4 Install Required Arduino Libraries
-
-Open **Library Manager** in Arduino IDE and install the following libraries:
-
-| Library | Purpose |
+| Hardware | Software |
 |---|---|
-| ArduinoBLE | Bluetooth Low Energy communication |
-| Harvard_TinyMLx | TinyML Shield hardware interface |
+| Arduino Nano 33 BLE Sense (original, LSM9DS1 IMU) | Arduino IDE 2.x + `Arduino Mbed OS Nano Boards` |
+| Arduino TinyML Shield | Arduino libraries: `ArduinoBLE`, `Harvard_TinyMLx` |
+| USB **data** cable | Python 3 (tested on 3.13) |
+| Computer with Bluetooth LE (for federated learning) | macOS, Windows or Linux |
 
-### 1.5 Clone the Repository
+### 2. One-time board setup
+
+Do these once per computer and board. Step-by-step instructions are in the
+[hardware setup guide](docs/documentation.md#hardware-setup), and you can also print them with `python racket.py guide setup`.
+
+1. Install Arduino IDE, the board package and the two libraries above.
+2. Copy `Embed/CppCNN` into your Arduino `libraries` folder.
+3. **Edit the board's linker script** to reserve flash for model storage (back it up first).
+4. Upload the firmware to each board:
+
+| Firmware | Used by | Notes |
+|---|---|---|
+| `Embed/ArduinoCNN/ArduinoCNN.ino` | `train`, `fl`, `evaluate`, `upload`, `live`, `erase`, continual learning | Give each board a unique `DEVICE_NAME` (`RacketFL_01`, `RacketFL_02`, …) |
+| `data_collector/firmware/firmware.ino` | `collect` only | Re-upload `ArduinoCNN` afterwards |
+
+> Close the Arduino **Serial Monitor** before running any command, because it blocks the port.
+
+### 3. Install the Python environment
 
 ```bash
 git clone https://github.com/mhdhilmi27/racket-ai.git
 cd racket-ai
-```
 
-All subsequent commands should be executed from the repository root unless otherwise specified.
-
-### 1.6 Install the Custom CppCNN Library
-
-The firmware uses `CppCNN`, our custom C++ neural network framework for on-device training and inference.
-
-Copy the entire `Embed/CppCNN` folder into your Arduino sketchbook's `libraries` directory.
-
-Check the configured sketchbook location in Arduino IDE Preferences before copying the library.
-
-#### macOS
-
-The default Arduino library location is:
-
-```text
-~/Documents/Arduino/libraries/
-```
-
-Run:
-
-```bash
-mkdir -p ~/Documents/Arduino/libraries
-cp -R Embed/CppCNN ~/Documents/Arduino/libraries/
-```
-
-#### Windows (PowerShell)
-
-The default Arduino library location is:
-
-```text
-C:\Users\<username>\Documents\Arduino\libraries\
-```
-
-Run:
-
-```powershell
-New-Item -ItemType Directory -Force "$HOME\Documents\Arduino\libraries"
-
-Copy-Item -Path ".\Embed\CppCNN" `
-    -Destination "$HOME\Documents\Arduino\libraries\" `
-    -Recurse -Force
-```
-
-If a different sketchbook location is configured, use its `libraries` directory instead.
-
-Preserve the existing CppCNN library folder structure.
-
-Copy the library again whenever `Embed/CppCNN` changes.
-
-### 1.7 Configure Persistent Model Storage
-
-RacketAI stores trained model weights and normalization parameters in the Arduino's internal flash memory.
-
-The Arduino linker script must be modified to reserve a dedicated flash memory region for persistent model storage.
-
-#### Locate the Linker Script
-
-The linker script is provided by the installed `Arduino Mbed OS Nano Boards` package.
-
-**Windows**
-
-Press `Win + R` and enter:
-
-```text
-%LOCALAPPDATA%\Arduino15
-```
-
-Navigate to:
-
-```text
-packages\arduino\hardware\mbed_nano\<version>\variants\ARDUINO_NANO33BLE\linker_script.ld
-```
-
-**macOS**
-
-Open Finder, press `Command + Shift + G`, and enter:
-
-```text
-~/Library/Arduino15/packages/arduino/hardware/mbed_nano/
-```
-
-Navigate to:
-
-```text
-<version>/variants/ARDUINO_NANO33BLE/linker_script.ld
-```
-
-Replace `<version>` with the installed board package version used by Arduino IDE.
-
-#### Back Up the Linker Script
-
-Before modifying the file, create a backup of the original linker script:
-
-```text
-linker_script.ld.bak
-```
-
-#### Modify the Linker Script
-
-Open `linker_script.ld` using a text editor.
-
-Replace the existing `MEMORY` block with the following configuration and add the two custom linker symbols immediately after the block:
-
-```ld
-MEMORY
-{
-  FLASH (rx) : ORIGIN = 0x10000, LENGTH = 0xe6000
-  RAM_NVIC (rwx) : ORIGIN = 0x20000000, LENGTH = 0x100
-  RAM_CRASH_DATA (rwx) : ORIGIN = (0x20000000 + 0x100), LENGTH = 0x100
-  RAM (rwx) : ORIGIN = ((0x20000000 + 0x100) + 0x100), LENGTH = (0x40000 - (0x100 + 0x100))
-}
-
-__racket_model_flash_start = ORIGIN(FLASH) + LENGTH(FLASH);
-__racket_model_flash_end = __racket_model_flash_start + 0x8000;
-```
-
-Keep all remaining sections of the linker script unchanged.
-
-Save the modified file.
-
-#### Flash Memory Layout
-
-The modified linker script reserves 32 KiB of flash memory for persistent model storage.
-
-| Memory region | Start address | End address (exclusive) | Size |
-|---|---|---|---|
-| Bootloader region | `0x00000` | `0x10000` | 64 KiB |
-| Application firmware | `0x10000` | `0xF6000` | 920 KiB |
-| RacketAI model storage | `0xF6000` | `0xFE000` | 32 KiB |
-| Remaining flash | `0xFE000` | `0x100000` | 8 KiB |
-
-The following linker symbols define the boundaries of the model storage region:
-
-```text
-__racket_model_flash_start = 0xF6000
-__racket_model_flash_end   = 0xFE000
-```
-
-> **Important**
->
-> - This modification is required on every new computer used to compile the RacketAI firmware.
-> - Updating or reinstalling the Arduino board package may overwrite the modified linker script.
-> - Verify compatibility with the installed board package version before applying the modification.
-> - Do not apply this configuration to unrelated Arduino boards.
-
-### 1.8 Set Up the Python Environment
-
-Install Python 3 if it is not already available.
-
-Create a virtual environment in the repository root and install the required Python packages.
-
-#### macOS
-
-```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r federated_learning/requirements.txt
+source .venv/bin/activate            # Windows: .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-#### Windows (PowerShell)
+Activate the environment in every new terminal. Run all commands from the repository root.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r federated_learning/requirements.txt
-```
+### 4. Try it with the included model (no training needed)
 
-Activate the virtual environment in every new terminal before running Python scripts.
-
-**macOS:**
+The repository ships with a finished 3-player federated model (`fl3_globalnorm_50_epochs`).
+With `ArduinoCNN` firmware uploaded and the board in learning mode (purple LED):
 
 ```bash
-source .venv/bin/activate
+python racket.py ports                                   # find your board
+python racket.py upload --run-id fl3_globalnorm_50_epochs --model coordinator --norm-from client_0
+# triple-click the Shield button: purple → white (live mode)
+python racket.py live                                    # swing the racket
 ```
-
-**Windows:**
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### 1.9 Environment Setup Checklist
-
-- [ ] Install Arduino IDE.
-- [ ] Install Arduino Mbed OS Nano Boards.
-- [ ] Install ArduinoBLE.
-- [ ] Install Harvard_TinyMLx.
-- [ ] Clone the RacketAI repository.
-- [ ] Copy the custom CppCNN library.
-- [ ] Back up the original linker script.
-- [ ] Modify `linker_script.ld`.
-- [ ] Install Python 3.
-- [ ] Create a Python virtual environment.
-- [ ] Install the required Python packages.
 
 ---
 
-## 2. How to Run Federated Learning
+## Usage
 
-Complete the environment setup in Section 1 before proceeding.
+All features go through one launcher, `racket.py`. You can use it in two ways:
 
-### 2.1 Upload the Firmware to Each Arduino
-
-1. Open `Embed/ArduinoCNN/ArduinoCNN.ino` in Arduino IDE.
-
-2. Give every board a **unique** BLE name near the top of the file:
-
-   ```cpp
-   constexpr const char* DEVICE_NAME = "RacketFL_01";
-   // Second board: "RacketFL_02"
-   ```
-
-3. Connect the Arduino to the computer using a USB data cable.
-
-4. Select **Arduino Nano 33 BLE** and the board's corresponding serial port.
-
-5. Click **Verify** to compile the firmware.
-
-6. Click **Upload** to upload the firmware.
-
-7. Repeat the procedure for every participating board, using a unique BLE device name.
-
-8. Close the Serial Monitor afterwards, because it blocks the serial port.
-
-#### Find the Serial Ports
-
-**macOS**
+**Interactive menu:** run it with no arguments and answer the prompts.
 
 ```bash
-ls /dev/cu.usbmodem*
+python racket.py
 ```
-
-Example:
 
 ```text
-/dev/cu.usbmodem1101
-/dev/cu.usbmodem1201
+RacketAI
+1. Collect recordings to PC
+2. Prepare datasets
+3. Train one Arduino
+4. Federated learning (PC BLE + Arduino trainers)
+5. Evaluate a saved model
+6. Upload / restore a model
+7. Display live predictions
+8. Continual learning instructions
+9. Delete saved Arduino model
+10. View runs and results
+11. Hardware setup instructions
+12. List serial ports
+0. Exit
 ```
 
-**Windows**
+**Direct commands:** `python racket.py <command> [options]`.
 
-Check the available COM ports in Arduino IDE under:
+| Command | What it does | Board state |
+|---|---|---|
+| [`ports`](#ports--list-serial-ports) | List serial ports | any |
+| [`collect`](#collect--record-labeled-strokes) | Record labeled stroke CSVs to the PC | collector firmware |
+| [`export`](#export--prepare-datasets) | Build train/val/test splits, normalization and initial weights | none |
+| [`train`](#train--train-one-arduino) | Train on one Arduino over USB | learning (purple) |
+| [`fl`](#fl--federated-learning) | Run a full federated session (coordinator + all boards) | learning (purple) |
+| [`fl-coordinator`, `fl-client`](#manual-federated-learning) | Run federated components in separate terminals | learning (purple) |
+| [`evaluate`](#evaluate--test-a-model) | Test a saved model on a player's held-out data | learning (purple) |
+| [`upload`](#upload--deploy-a-model) | Upload, verify and save a model to flash | learning (purple) |
+| [`live`](#live--show-predictions) | Show live stroke predictions | live (white) |
+| [`erase`](#erase--delete-the-saved-model) | Delete the model stored in flash | learning (purple) |
+| [`results`](#results--view-runs) | List training runs and evaluation scores | none |
+| [`guide`](#guide--built-in-instructions) | Print setup or continual-learning instructions | none |
 
-Tools → Port
+**Options available on every hardware command**
 
-Alternatively, run:
-
-```powershell
-[System.IO.Ports.SerialPort]::GetPortNames()
-```
-
-Example:
-
-```text
-COM3
-COM4
-```
-
-### 2.2 Start the PC Coordinator (BLE FedAvg)
-
-Start the coordinator first. It waits until all boards are found.
-
-Make sure Bluetooth is enabled on the computer.
-
-```bash
-python federated_learning/training/fl_BLE_PC.py --devices <NUMBER_OF_BOARDS> --epochs <EPOCHS> --run-id <RUN_NAME>
-```
-
-Example with 2 boards and 50 epochs:
-
-```bash
-python federated_learning/training/fl_BLE_PC.py --devices 2 --epochs 50 --run-id alen_hilmi_50_epochs
-```
-
-### 2.3 Start Training on Each Arduino
-
-Open one terminal per board and activate the Python virtual environment in each terminal.
-
-```bash
-python federated_learning/training/train_arduino_fl.py --port <PORT> --client-id <ID> --player <PLAYER> --epochs <EPOCHS> --run-id <RUN_NAME>
-```
-
-#### macOS Example
-
-Terminal 2: board 1 trains on `hilmi`.
-
-```bash
-python federated_learning/training/train_arduino_fl.py --port /dev/cu.usbmodem1101 --client-id 0 --player hilmi --epochs 50 --run-id alen_hilmi_50_epochs
-```
-
-Terminal 3: board 2 trains on `alen`.
-
-```bash
-python federated_learning/training/train_arduino_fl.py --port /dev/cu.usbmodem1201 --client-id 1 --player alen --epochs 50 --run-id alen_hilmi_50_epochs
-```
-
-#### Windows Example
-
-Terminal 2: board 1 trains on `hilmi`.
-
-```powershell
-python federated_learning/training/train_arduino_fl.py --port COM3 --client-id 0 --player hilmi --epochs 50 --run-id alen_hilmi_50_epochs
-```
-
-Terminal 3: board 2 trains on `alen`.
-
-```powershell
-python federated_learning/training/train_arduino_fl.py --port COM4 --client-id 1 --player alen --epochs 50 --run-id alen_hilmi_50_epochs
-```
-
-Replace the example serial ports with the actual ports assigned to your boards.
-
-#### Training Rules
-
-- `--epochs` and `--run-id` must be the **same** for the coordinator and every board.
-- Every board needs its own `--client-id` (0, 1, 2, …) and `--port`.
-- Every board needs its own unique BLE device name.
-- `--player` is a folder in `data/ingestion_data/` (`hilmi`, `alen`, `ning`, `player_YunzheChen`).
-- Use a **new** `--run-id` for every experiment. Existing results are never overwritten.
-
-When a board finishes, it prints its test accuracy and the total time.
-
-### 2.4 Results
-
-Everything from one run is saved in one folder:
-
-```text
-federated_learning/training/results/<RUN_NAME>/
-├── coordinator/
-│   # Aggregation log, weights per round, final global_weights.bin
-├── client_0/
-│   # Training logs (CSV), test results,
-│   # global_weights.bin, mean.bin, variance.bin
-└── client_1/
-```
-
-To deploy the trained model or run inference, you only need `global_weights.bin` with the matching `mean.bin` and `variance.bin`.
-
----
-
-## 3. Test the Model on the Arduino (Inference)
-
-This loads a trained model onto a board and tests it on a player's held-out test data.
-
-The terminal shows the actual class, the predicted class and its probability for each sample.
-
-Activate the Python virtual environment before running inference.
-
-```bash
-python federated_learning/inference/run_inference.py --run-id <RUN_NAME> --model coordinator --norm-from client_0 --player <PLAYER>
-```
-
-Example:
-
-```bash
-python federated_learning/inference/run_inference.py --run-id alen_hilmi_50_epochs --model coordinator --norm-from client_0 --player ning
-```
-
-Results are saved in:
-
-```text
-federated_learning/inference/results/
-```
-
-Run the script without arguments to list the available runs and players.
-
-| Test player | Accuracy (`alen_hilmi_50_epochs`) |
+| Option | Description |
 |---|---|
-| alen (trained on) | 100% |
-| hilmi (trained on) | 100% |
-| ning (unseen) | 85% |
-| player_YunzheChen (unseen) | 94% |
+| `--port PORT` | Serial port, e.g. `/dev/cu.usbmodem1101` or `COM4`. If omitted, one connected Arduino is auto-detected. |
+| `--dry-run` | Print the underlying commands without touching hardware or writing files. |
+| `-h`, `--help` | Show the command's options, e.g. `python racket.py train --help`. |
 
-More detail: [federated_learning/readme.md](federated_learning/readme.md).
+**Board modes:** triple-click the Shield button to cycle
+learning (purple) → live inference (white) → collection (LED off) → learning.
+
+### `ports` — list serial ports
+
+```bash
+python racket.py ports
+```
+
+### `collect` — record labeled strokes
+
+Requires `data_collector/firmware/firmware.ino`.
+
+| Option | Required | Description |
+|---|---|---|
+| `--player NAME` | ✔ | Player name; recordings are tagged with it |
+| `--port PORT` | | Serial port |
+
+```bash
+python racket.py collect --player alen
+python racket.py collect --player hilmi --port /dev/cu.usbmodem1101
+```
+
+On the board: **double-click** selects the class, **single-click** starts (purple = get ready),
+perform **one stroke while the LED is yellow**, then single-click to stop.
+Files are saved to `data/raw/<class>/`. Press Ctrl+C to finish. Inspect recordings with
+`Verifying/notebooks/IMU_data_visualization.ipynb`.
+
+### `export` — prepare datasets
+
+| Option | Required | Description |
+|---|---|---|
+| `--players NAME [NAME ...]` | ✔ | One or more players |
+| `--mode single\|federated` | ✔ | `single`: per-player normalization. `federated`: shared normalization computed across all listed players |
+
+```bash
+python racket.py export --mode single --players alen
+python racket.py export --mode federated --players alen hilmi ning
+```
+
+The output goes to `data/ingestion_data/<player>/`. For federated runs, export **all participants in one command**.
+Included players: `alen`, `hilmi`, `ning`, `player_YunzheChen`.
+
+### `train` — train one Arduino
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `--players NAME [NAME ...]` | ✔ | | Player data to train on; several players are pooled on this one board |
+| `--epochs N` | | `50` | Training epochs |
+| `--run-id ID` | | timestamp | Name of the output folder |
+| `--port PORT` | | auto | Serial port |
+
+```bash
+python racket.py train --players alen --epochs 50 --run-id solo_alen_50
+python racket.py train --players alen hilmi ning --epochs 50 --run-id pooled_50 --port /dev/cu.usbmodem1101
+```
+
+Results are saved to `federated_learning/training/results/<run-id>/on_device/`, and the model is saved to flash.
+
+### `fl` — federated learning
+
+Starts **one PC BLE coordinator and one USB trainer per board** together.
+Each board needs `ArduinoCNN` firmware with a unique `RacketFL_` name, its own USB port, and Bluetooth enabled on the PC.
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `--client PLAYER PORT` | ✔ | | Add one board, repeating once per board; client IDs are 0, 1, 2… in order |
+| `--run-id ID` | ✔ | | Output folder name (use a new one each run) |
+| `--epochs N` | | `50` | Federated rounds |
+| `--quiet` | | | Hide per-batch trainer output |
+
+```bash
+# 1. export all participants together
+python racket.py export --mode federated --players alen hilmi ning
+
+# 2. run federated training (macOS ports shown; Windows uses COM4, COM5, …)
+python racket.py fl --run-id fl3_new_50 --epochs 50 \
+  --client alen  /dev/cu.usbmodem1101 \
+  --client hilmi /dev/cu.usbmodem1201 \
+  --client ning  /dev/cu.usbmodem1301
+```
+
+Ctrl+C stops every process. If a run is interrupted, reset the boards and use a new `--run-id`.
+Results are saved to `federated_learning/training/results/<run-id>/coordinator/` and `client_N/`.
+
+<a id="manual-federated-learning"></a>
+#### Manual federated learning (one terminal per process)
+
+Use this mode for debugging. Start the coordinator first, then the clients, using the same `--run-id` and `--epochs` everywhere.
+
+| `fl-coordinator` option | Required | Description |
+|---|---|---|
+| `--devices N` | ✔ | Number of boards to wait for |
+| `--run-id ID` | ✔ | Output folder name |
+| `--epochs N` | | Rounds (default `50`) |
+| `--save FILE` | | Extra `.npy` export of the global weights |
+
+| `fl-client` option | Required | Description |
+|---|---|---|
+| `--client-id N` | ✔ | Board index (0, 1, 2…) |
+| `--player NAME` / `--data-dir DIR` | ✔ (one) | Training data source |
+| `--run-id ID` | ✔ | Same as the coordinator |
+| `--epochs N` | | Default `50` |
+| `--num-clients N` | | Dataset shard count (default `1`), not the board count |
+| `--seed N` | | Default `42` |
+| `--quiet`, `--port PORT` | | As above |
+
+```bash
+python racket.py fl-coordinator --devices 3 --epochs 50 --run-id fl3_manual_50                                     # terminal 1
+python racket.py fl-client --port /dev/cu.usbmodem1101 --client-id 0 --player alen  --epochs 50 --run-id fl3_manual_50  # terminal 2
+python racket.py fl-client --port /dev/cu.usbmodem1201 --client-id 1 --player hilmi --epochs 50 --run-id fl3_manual_50  # terminal 3
+python racket.py fl-client --port /dev/cu.usbmodem1301 --client-id 2 --player ning  --epochs 50 --run-id fl3_manual_50  # terminal 4
+```
+
+### `evaluate` — test a model
+
+Uploads the selected weights temporarily, runs the player's test split on the board,
+and prints accuracy and a confusion matrix.
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `--run-id ID` | ✔ | | Training run to load |
+| `--player NAME` | ✔ | | Test player (dataset must be exported) |
+| `--model NAME` | | `client_0` | `client_N`, `coordinator` or `on_device` |
+| `--norm-from NAME` | | | Normalization source; **required for `coordinator`** (e.g. `client_0`) |
+| `--no-save` | | | Print only; do not write a report |
+| `--port PORT` | | auto | Serial port |
+
+```bash
+python racket.py evaluate --run-id solo_alen_50 --model on_device --player alen
+python racket.py evaluate --run-id fl3_globalnorm_50_epochs --model client_0 --player ning
+python racket.py evaluate --run-id fl3_globalnorm_50_epochs --model coordinator --norm-from client_0 --player player_YunzheChen
+```
+
+Reports are saved to `federated_learning/inference/results/`.
+
+### `upload` — deploy a model
+
+Uploads weights and normalization, reads the weights back to verify them, then saves to flash.
+Stop any BLE coordinator first. Wait for `MODEL UPLOAD COMPLETED`.
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `--run-id ID` / `--model-dir DIR` | ✔ (one) | | Load from a training run or from any model folder |
+| `--model NAME` | | `client_0` | With `--run-id`: `client_N`, `coordinator` or `on_device` |
+| `--norm-from NAME` | | | Normalization source; required for `coordinator` |
+| `--weights-file FILE` | | | With `--model-dir`: weights filename |
+| `--norm-dir DIR` | | model dir | With `--model-dir`: folder holding normalization files |
+| `--port PORT` | | auto | Serial port |
+
+```bash
+python racket.py upload --run-id fl3_globalnorm_50_epochs --model client_0
+python racket.py upload --run-id fl3_globalnorm_50_epochs --model coordinator --norm-from client_0
+python racket.py upload --run-id solo_alen_50 --model on_device
+python racket.py upload --model-dir federated_learning/training/results/solo_alen_50/on_device/trained_model --weights-file weights.bin
+```
+
+Uploading the original model again also restores it after on-device personalization.
+
+### `live` — show predictions
+
+Triple-click the Shield button from purple to **white**, then:
+
+```bash
+python racket.py live
+python racket.py live --port /dev/cu.usbmodem1101
+```
+
+Only `Stroke: ...` lines are shown. Ctrl+C stops the reader but not the board; the racket keeps
+recognizing strokes without the PC.
+
+### Continual learning — personalize on the board
+
+Continual learning runs on the Arduino itself and needs no Python process. To print the button procedure:
+
+```bash
+python racket.py guide continual
+```
+
+In short: load a model → triple-click from live mode to collection mode → record **2 samples per class**
+(8 in total) → double-click to train. The board saves the new model and returns to live mode.
+See the [full procedure](docs/documentation.md#continual-learning).
+
+### `erase` — delete the saved model
+
+```bash
+python racket.py erase
+python racket.py erase --port /dev/cu.usbmodem1101
+```
+
+You must type `DELETE` to confirm. This removes the model from flash but keeps the firmware.
+
+### `results` — view runs
+
+```bash
+python racket.py results                                     # all runs and evaluation scores
+python racket.py results --run-id fl3_globalnorm_50_epochs   # one run
+```
+
+### `guide` — built-in instructions
+
+```bash
+python racket.py guide setup       # hardware and firmware setup
+python racket.py guide continual   # on-device personalization steps
+```
+
+### Preview without hardware
+
+Add `--dry-run` to any command to see what it would run:
+
+```bash
+python racket.py fl --run-id preview --epochs 5 --client alen COM4 --client hilmi COM5 --dry-run
+```
+
+---
+
+## Typical workflows
+
+**Solo:** one player, one board
+
+```bash
+python racket.py export --mode single --players alen
+python racket.py train  --players alen --epochs 50 --run-id solo_alen_50
+python racket.py evaluate --run-id solo_alen_50 --model on_device --player alen
+python racket.py upload --run-id solo_alen_50 --model on_device
+python racket.py live
+```
+
+**Federated:** three players, three boards
+
+```bash
+python racket.py export --mode federated --players alen hilmi ning
+python racket.py fl --run-id fl3_50 --epochs 50 --client alen PORT1 --client hilmi PORT2 --client ning PORT3
+python racket.py evaluate --run-id fl3_50 --model coordinator --norm-from client_0 --player player_YunzheChen
+python racket.py upload --run-id fl3_50 --model coordinator --norm-from client_0
+python racket.py live
+```
+
+## Project structure
+
+```text
+racket-ai/
+├── racket.py                  # launcher for every feature
+├── Embed/
+│   ├── ArduinoCNN/            # main firmware: training, BLE FL, live inference, continual learning
+│   └── CppCNN/                # custom C++ CNN library (Arduino + PC)
+├── data_collector/            # collector firmware and PC recording scripts
+├── data/                      # raw recordings, processed and exported datasets
+├── federated_learning/
+│   ├── training/              # export, USB trainers, BLE coordinator, results/
+│   ├── inference/             # evaluation and model upload, results/
+│   └── finalresults/          # 1-player vs 2/3-player FL comparison
+├── Verifying/                 # Python / PC C++ / Arduino verification
+│   ├── model_training/        # TensorFlow reference CNN and FL simulation (PC only)
+│   └── notebooks/             # data visualization and model reference
+└── docs/                      # documentation.md and diagrams
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Port busy / no Arduino found | Close Serial Monitor, check the cable is a data cable, run `racket.py ports`, pass `--port` |
+| `ERROR_BLE_BUSY` or FL waits forever | Power only the participating `RacketFL_` boards, reset them, use a new `--run-id` |
+| FL rejects normalization | Re-export all participants together with `--mode federated` |
+| Live output is quiet | Make sure the board is white (live mode) and a model has been uploaded |
+| Model gone after power-off | The linker script was not modified; see [setup](docs/documentation.md#hardware-setup) |
+
+More cases are covered in [docs/documentation.md#troubleshooting](docs/documentation.md#troubleshooting).
+
+## Documentation
+
+Everything else is in **[docs/documentation.md](docs/documentation.md)**:
+[Setup](docs/documentation.md#hardware-setup) ·
+[Workflows](docs/documentation.md#practical-workflows) ·
+[Execution details](docs/documentation.md#execution-details) ·
+[Continual learning](docs/documentation.md#continual-learning) ·
+[Troubleshooting](docs/documentation.md#troubleshooting) ·
+[Verification](docs/documentation.md#verification) ·
+[Technical reference](docs/documentation.md#historical-reference)

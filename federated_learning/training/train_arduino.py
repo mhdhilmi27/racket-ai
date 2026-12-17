@@ -1,3 +1,4 @@
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -1492,6 +1493,30 @@ def main():
 # 24. Entry point
 # ============================================================
 
-if __name__ == "__main__":
-
+def cli(argv=None):
+    global SELECTED_PLAYERS, PORT, EPOCHS, RUN_ID
+    parser = argparse.ArgumentParser(description="Train one Arduino over USB (no BLE).")
+    parser.add_argument("--players", nargs="+", default=SELECTED_PLAYERS)
+    parser.add_argument("--port", default=PORT)
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
+    parser.add_argument("--run-id", default=RUN_ID)
+    args = parser.parse_args(argv)
+    from federated_learning.shared.run_paths import folder_name
+    try:
+        for player in args.players:
+            folder_name(player)
+        if args.run_id is not None:
+            folder_name(args.run_id)
+        if args.epochs < 1:
+            raise ValueError("--epochs must be positive")
+        if len(set(args.players)) != len(args.players):
+            raise ValueError("Player names must be unique")
+    except ValueError as error:
+        parser.error(str(error))
+    SELECTED_PLAYERS, PORT = args.players, args.port
+    EPOCHS, RUN_ID = args.epochs, args.run_id
     main()
+
+
+if __name__ == "__main__":
+    cli()
