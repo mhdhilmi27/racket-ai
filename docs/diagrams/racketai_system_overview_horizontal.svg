@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1250" viewBox="0 0 2400 1250">
+<title>RacketAI system overview</title>
+<desc>Record player movements, prepare datasets on a PC, train on three Arduino boards with BLE model aggregation, then recognize strokes and optionally personalize each board.</desc>
+<rect width="2400" height="1250" fill="#f8fafc"/>
+<text x="60" y="91.44" text-anchor="start" font-family="Arial, sans-serif" font-size="54" font-weight="700" fill="#0f172a">RacketAI</text>
+<text x="60" y="137.07999999999998" text-anchor="start" font-family="Arial, sans-serif" font-size="28" font-weight="400" fill="#334155">Learn from multiple players. Recognize strokes. Adapt to each player.</text>
+<rect x="60" y="210" width="520" height="920" rx="24" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2"/>
+<rect x="650" y="210" width="900" height="920" rx="24" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="2"/>
+<rect x="1620" y="210" width="720" height="920" rx="24" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="2"/>
+<text x="90" y="267.36" text-anchor="start" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#1d4ed8">01  COLLECT &amp; PREPARE</text>
+<text x="680" y="267.36" text-anchor="start" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#6d28d9">02  FEDERATED LEARNING</text>
+<text x="1650" y="267.36" text-anchor="start" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#15803d">03  USE &amp; PERSONALIZE</text>
+<rect x="100" y="365" width="440" height="165" rx="18" fill="#ffffff" stroke="#93c5fd" stroke-width="2"/>
+<text x="320.0" y="410.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">Record labeled strokes</text>
+<text x="320.0" y="449.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Players + racket-mounted Arduino</text>
+<text x="320.0" y="479.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Accelerometer and gyroscope</text>
+<polyline points="320,530 320,745" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="320,745 314.0,732.0 326.0,732.0" fill="#2563eb"/>
+<text x="345" y="643.92" text-anchor="start" font-family="Arial, sans-serif" font-size="22" font-weight="400" fill="#1d4ed8">Recordings over USB</text>
+<rect x="100" y="745" width="440" height="190" rx="18" fill="#ffffff" stroke="#93c5fd" stroke-width="2"/>
+<text x="320.0" y="790.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">PC prepares datasets</text>
+<text x="320.0" y="829.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Separate data for each player</text>
+<text x="320.0" y="859.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Train / validation / test split</text>
+<text x="320.0" y="889.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Shared normalization</text>
+<text x="320" y="1029.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#1d4ed8">Each board receives its own</text>
+<text x="320" y="1062.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#1d4ed8">player’s training samples.</text>
+<polyline points="580,665 650,665" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="650,665 637.0,671.0 637.0,659.0" fill="#2563eb"/>
+<text x="615" y="642.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#1d4ed8">USB</text>
+<rect x="690" y="365" width="240" height="165" rx="18" fill="#ffffff" stroke="#c4b5fd" stroke-width="2"/>
+<text x="810" y="414.08" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#0f172a">Arduino 1</text>
+<text x="810" y="457.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Player 1 data</text>
+<text x="810" y="494.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Trains its CNN</text>
+<rect x="980" y="365" width="240" height="165" rx="18" fill="#ffffff" stroke="#c4b5fd" stroke-width="2"/>
+<text x="1100" y="414.08" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#0f172a">Arduino 2</text>
+<text x="1100" y="457.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Player 2 data</text>
+<text x="1100" y="494.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Trains its CNN</text>
+<rect x="1270" y="365" width="240" height="165" rx="18" fill="#ffffff" stroke="#c4b5fd" stroke-width="2"/>
+<text x="1390" y="414.08" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#0f172a">Arduino 3</text>
+<text x="1390" y="457.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Player 3 data</text>
+<text x="1390" y="494.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Trains its CNN</text>
+<polyline points="810,530 810,645 900,645 900,785" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="900,785 894.0,772.0 906.0,772.0" fill="#7c3aed"/>
+<polygon points="810,530 816.0,543.0 804.0,543.0" fill="#7c3aed"/>
+<polyline points="1100,530 1100,785" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1100,785 1094.0,772.0 1106.0,772.0" fill="#7c3aed"/>
+<polygon points="1100,530 1106.0,543.0 1094.0,543.0" fill="#7c3aed"/>
+<polyline points="1390,530 1390,645 1300,645 1300,785" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1300,785 1294.0,772.0 1306.0,772.0" fill="#7c3aed"/>
+<polygon points="1390,530 1396.0,543.0 1384.0,543.0" fill="#7c3aed"/>
+<rect x="850" y="668" width="500" height="78" rx="0" fill="#f5f3ff" stroke="#f5f3ff" stroke-width="2"/>
+<text x="1100" y="696.64" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#6d28d9">BLE: exchange model weights</text>
+<text x="1100" y="730.92" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="400" fill="#6d28d9">Repeat after every training round</text>
+<rect x="800" y="785" width="600" height="150" rx="18" fill="#ede9fe" stroke="#a78bfa" stroke-width="2"/>
+<text x="1100.0" y="830.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">PC coordinator</text>
+<text x="1100.0" y="869.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Averages the players’ models</text>
+<text x="1100.0" y="899.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Sends the shared model back to each board</text>
+<text x="1100" y="1029.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#6d28d9">Model weights are exchanged during aggregation.</text>
+<text x="1100" y="1062.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#6d28d9">Training runs on the Arduino boards.</text>
+<polyline points="1550,665 1620,665" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1620,665 1607.0,671.0 1607.0,659.0" fill="#16a34a"/>
+<text x="1585" y="641.34" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#15803d">Model</text>
+<rect x="1670" y="325" width="620" height="120" rx="18" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1980.0" y="370.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">Save model to flash</text>
+<text x="1980.0" y="409.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Keeps the model after power-off</text>
+<polyline points="1835,445 1835,535" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1835,535 1829.0,522.0 1841.0,522.0" fill="#16a34a"/>
+<rect x="1660" y="535" width="350" height="160" rx="18" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1835.0" y="580.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">Live recognition</text>
+<text x="1835.0" y="619.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">New racket movement</text>
+<text x="1835.0" y="649.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Sensors → CNN prediction</text>
+<rect x="2070" y="535" width="230" height="160" rx="18" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="2185" y="581.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">LED result</text>
+<text x="2185" y="622.06" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#dc2626">Forehand: red</text>
+<text x="2185" y="649.06" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#15803d">Backhand: green</text>
+<text x="2185" y="676.06" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#2563eb">Overhead: blue</text>
+<text x="2185" y="731.06" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#475569">Idle: white</text>
+<polyline points="2010,615 2070,615" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="2070,615 2057.0,621.0 2057.0,609.0" fill="#16a34a"/>
+<polyline points="1835,695 1835,850" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1835,850 1829.0,837.0 1841.0,837.0" fill="#16a34a"/>
+<text x="1855" y="790.92" text-anchor="start" font-family="Arial, sans-serif" font-size="22" font-weight="400" fill="#15803d">New labeled strokes</text>
+<rect x="1690" y="850" width="580" height="120" rx="18" fill="#dcfce7" stroke="#4ade80" stroke-width="2"/>
+<text x="1980.0" y="895.22" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#0f172a">Optional continual learning</text>
+<text x="1980.0" y="934.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#334155">Personalizes the existing model</text>
+<polyline points="2270,910 2320,910 2320,385 2290,385" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="2290,385 2303.0,379.0 2303.0,391.0" fill="#16a34a"/>
+<text x="1980" y="1029.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#15803d">Updated model is saved back to flash.</text>
+<text x="1980" y="1062.78" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="400" fill="#15803d">Recognition and personalization work offline.</text>
+<text x="1200" y="1202.36" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#475569">USB carries training samples · BLE exchanges model weights · Live recognition runs on the Arduino</text>
+</svg>
